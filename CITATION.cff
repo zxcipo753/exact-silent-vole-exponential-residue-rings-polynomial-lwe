@@ -1,7 +1,7 @@
 cff-version: "1.2.0"
 message: "Please cite this release if you use the manuscript or its verification program."
 type: software
-title: "Exact Silent VOLE over Exponential Residue Rings from Polynomial-Modulus LWE"
+title: "Exact Zero-Error Silent VOLE, Silent OLE, and Silent Beaver Triples over Exponential Residue Rings from Polynomial-Modulus Plain LWE"
 authors:
   - given-names: Qian
     family-names: Peng
@@ -10,9 +10,7 @@ authors:
   - given-names: Peiwei
     family-names: Wu
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2027-01-01"
 repository-code: "https://github.com/zxcipo753/exact-silent-vole-exponential-residue-rings-polynomial-lwe"
-license:
-  - CC-BY-4.0
-  - MIT
+license: MIT

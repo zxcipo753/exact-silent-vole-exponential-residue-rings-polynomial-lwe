@@ -6,7 +6,7 @@
 \usepackage{array,tabularx,longtable}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdftitle={Exact Silent VOLE over Exponential Residue Rings from Polynomial-Modulus LWE},
+  pdftitle={Exact Zero-Error Silent VOLE, Silent OLE, and Silent Beaver Triples over Exponential Residue Rings from Polynomial-Modulus Plain LWE},
   pdfauthor={Qian Peng and Peiwei Wu},
   pdfsubject={Pseudorandom correlation generation over integer residue rings}
 }
@@ -33,186 +33,241 @@
 \displaywidowpenalty=10000
 \raggedbottom
 
-\title{Exact Silent VOLE over Exponential Residue Rings from Polynomial-Modulus LWE}
-\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}.} \and Peiwei Wu}
+\title{Exact Zero-Error Silent VOLE, Silent OLE, and Silent Beaver Triples over Exponential Residue Rings from Polynomial-Modulus Plain LWE}
+\author{Qian Peng\thanks{Corresponding author. Email \texttt{qianpeng@student.unimelb.edu.au}.} \and Peiwei Wu}
 \date{2027-01-01}
-\makeatletter
-\renewcommand{\@maketitle}{%
-  \begin{center}
-    \let\footnote\thanks
-    {\LARGE\bfseries\@title\par}
-    \vspace{.8em}
-    {\small\itshape
-      Plain decisional LWE alone gives $v=w+\Delta u$ on every tape over
-      $\mathbb Z/P\mathbb Z$, $2\le P\le 2^{\mathrm{poly}(n)}$,\\
-      with $\mathrm{poly}(n,\log P)$ work per VOLE and $o(N\log P)$ key and
-      setup bits for polynomial $N\ge n^5$.\par}
-    \vspace{1em}
-    {\large\begin{tabular}[t]{c}\@author\end{tabular}\par}
-    \vspace{.45em}
-    \@date
-  \end{center}\par}
-\makeatother
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Assuming only plain decisional LWE at a strictly polynomial modulus, we
-construct exact silent vector oblivious linear evaluation (VOLE) over
-every residue ring $\mathbb Z/P\mathbb Z$ with $2\le P\le 2^{\mathrm{poly}(n)}$,
-prime or composite. For polynomial batches $N\ge n^5$, the combined
-keys and the setup communication each occupy $o(N\log P)$ bits.
-The identity $v=w+\Delta u$ holds on every coin tape, even when a
-sampler exhausts its trials. Setup and expansion each require
-$N\,\mathrm{poly}(n,\log P)$ bit operations, giving
-$\mathrm{poly}(n,\log P)$ work per VOLE. Four messages over private
-channels suffice for static semi-honest security. Expansion is local.
-The sender obtains a pseudorandom vector $u$, and the receiver may fix
-$\Delta$ before setup randomness is drawn. The construction uses no
-Ring-LWE, LPN, classical or quantum random oracle (ROM or QROM), or
-superpolynomial LWE modulus. Across the entire batch of encrypted bits,
-the receiver excludes phases near rounding cuts or in the lowest cell.
-Each label difference then equals an integer bit product before binary
-weighting. A common
-component of the mask distributions bounds leakage about the scalar.
-For uniform additive shares we also determine the optimal local error
-for two adjacent perturbations and bound the error of joint decoding
-over products of residue rings.
+We construct silent generators for vector oblivious linear evaluation
+(VOLE), random oblivious linear evaluation (OLE) and additively shared
+Beaver triples over every residue ring $\mathbb Z/P\mathbb Z$ of
+polynomial bit width. We assume only plain decisional learning with
+errors (LWE) at a polynomial modulus. All three correlations hold
+exactly on every honest random tape, including when sampling falls
+back to a fixed value. Setup takes four rounds over private channels
+for one static passive corruption. Expansion is deterministic and
+local. For polynomial batches $N\ge n^5$ at security parameter $n$,
+the combined keys and the setup communication each occupy
+$o(N\log P)$ bits. Setup and expansion each take
+$N\,\mathrm{poly}(n,\log P)$ bit operations.
+A test on the whole batch keeps each rounded difference equal to a
+bit product in the integers. For VOLE, a common component of the mask
+laws hides a scalar that the receiver may choose. For random OLE,
+a final gate combines two encrypted bit strings. We hide one
+independent summand of the second operand by preserving the exact
+probability of a successful mask test. Two independent OLEs give
+Beaver triples.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
 
-In vector oblivious linear evaluation, one party holds two vectors
-$u,w$ and the other holds a scalar $\Delta$ and the vector
-$v=w+\Delta u$. For preprocessing, the parties would like to store
-short correlated keys and later generate all $N$ coordinates without
-communication. We study the cost of doing this when the output modulus
-$P$ may be exponential in the security parameter $n$, while the modulus
-$q$ used for learning with errors (LWE) must remain polynomial.
+In silent preprocessing, two parties store short correlated keys and
+later expand them without interaction. We study three multiplication
+tasks over $R=\mathbb Z/P\mathbb Z$. In VOLE a single scalar multiplies
+a vector. In random OLE the multiplier varies across coordinates.
+In a Beaver triple each operand and the product are shared additively.
+All three tasks allow a public modulus $P$ as large as
+$2^{\mathrm{poly}(n)}$, including a single large prime, a prime power
+or an arbitrary composite. The modulus $q$ of the underlying LWE
+samples remains polynomial in $n$.
 
 A direct encoding of one residue by one phase divides a circle of
-length $q$ into $P$ cells. Even a unit error can then force $q$ to
-grow with $P$. We encode individual bits in separate phases and
-postpone binary weighting until after rounding. This leaves a second
-difficulty. A downward step from label zero wraps to the last label
-even at the center of a cell. The receiver excludes both uncertain
-rounding decisions and this lowest cell. The resulting differences
-are exact in the integers. The privacy proof must account for the
-information revealed by conditioning a mask on all these tests.
+length $q$ into $P$ cells. Even a unit error can then force $q$ to grow
+with $P$. We encode individual bits in separate phases and postpone
+binary weighting until after rounding. A downward step from label zero
+wraps to the last label even at the center of a cell. We exclude both
+uncertain rounding decisions and this lowest cell, making the
+differences exact in the integers.
+
+The privacy question is what a party learns from the resulting shift
+of a mask. In VOLE, additive shares of the scalar give independent
+opportunities to erase the dependence on its digits. In OLE, both
+operands enter the encrypted computation, and the shift itself depends
+on a secret used to form public columns. We separate the second
+operand into independent vector summands and use a fresh pair of
+secret shares for each final array. A single summand suffices to hide
+the sum. Identifying that summand requires accounting for an event
+whose probability can depend on the encrypted data.
 
 \subsection{Result and scope}
 
-\begin{theorem}[Exact silent VOLE]\label{thm:main}
-Let $n=\lambda\ge2$, let $N\ge1$ be polynomially bounded in $n$, and
-let $P\ge2$ be an efficiently specified integer of bit width
-$b=\lceil\log_2 P\rceil=\mathrm{poly}(n)$, allowing any fixed
-polynomial upper bound.
-Write $R=\mathbb Z/P\mathbb Z$. Under Assumption~\ref{ass:lwe} there is
-a two-party pseudorandom correlation generator (PCG) for $N$ VOLE
-coordinates over $R$. A dealer and a four-message static semi-honest
-setup over private channels induce the same key distribution.
-Both expansions are deterministic and exchange zero bits.
+\begin{theorem}[Exact silent correlations]\label{thm:main}
+Let $n\ge2$ be the security parameter, let $N\ge1$ be polynomially
+bounded in $n$, and let $P\ge2$ be an efficiently specified integer
+with $b=\lceil\log_2 P\rceil$ polynomially bounded in $n$.
+Under Assumption~\ref{ass:lwe} there are two-party pseudorandom
+correlation generators (PCGs) for the following batches over $R$.
+Write $\odot$ for coordinatewise multiplication in $R^N$.
 \begin{enumerate}
-\item The sender outputs $(u,w)\in R^N\times R^N$ and the receiver
-outputs $(\Delta,v)\in R\times R^N$. Every tape of either generator,
-including every fallback, gives $v=w+\Delta u$.
-\item In the random-scalar game, the joint output is computationally
-indistinguishable from $(U,W,D_0,W+D_0U)$ for independent uniform
-$U,W\in R^N$ and $D_0\in R$. Both completion games in
-\eqref{eq:games} hold, including with full passive views.
-\item The receiver may instead fix the scalar before any private coins
-are drawn. For each such input the joint and receiver games hold with
-that scalar fixed. The sender views for any two fixed inputs are
-computationally indistinguishable. The sender vector is pseudorandom.
-\item The LWE modulus is $q=2^k$ for $k=O(\log(n(N+1)(b+1)))$,
-determined by $n,N,b$ alone. For one instance, the combined key length
-and total setup communication are each $O(n^4k^6+n^3 b k^2)$ bits.
-At $N=n^5$ both are $o(N\log P)$, and both are $o(N)$ when $b=n$.
-For every polynomial $N\ge n^5$, the same sublinear bounds hold by
-using blocks with $q$ fixed at capacity $n^5$.
-\item Setup and expansion each take $N\,\mathrm{poly}(n,b)$ bit operations
-for polynomial batch families. Setup includes a scan of the exported
-columns.
+\item \emph{VOLE.} The sender obtains $(u,w)\in R^N\times R^N$ and the
+receiver obtains $(\Delta,v)\in R\times R^N$, with $v=w+\Delta u$.
+The receiver can fix $\Delta$ before private coins are drawn or
+sample it during setup. The sender vector is pseudorandom.
+\item \emph{Random OLE.} Parties 0 and 1 obtain $(x,z_0)$ and $(y,z_1)$
+in $R^N\times R^N$ with $z_0+z_1=x\odot y$.
+\item \emph{Beaver triples.} Party $p\in\{0,1\}$ obtains
+$(a_p,b_p,c_p)\in(R^N)^3$ with
+$c_0+c_1=(a_0+a_1)\odot(b_0+b_1)$.
 \end{enumerate}
+In each case a dealer and a four-round setup over private channels
+give the same key distribution. The equation holds on every honest
+tape of either procedure, including every fallback. The expansions
+are deterministic and communicate zero bits. Joint output
+pseudorandomness and both exposed-key and full-view games of
+Section~\ref{sec:games} hold for one static passive corruption.
+For OLE and triples either setup view is also simulatable from that
+party's dealer key jointly with both keys.
+
+Each generator uses one LWE modulus $q=2^k$, where
+$k=O(\log(n(N+1)(b+1)))$. Setup and expansion each take
+$N\,\mathrm{poly}(n,b)$ bit operations. For one instance the combined
+key length and the total communication are each
+$O(n^4k^6+n^3bk^2)$ bits for VOLE and $O(n^4k^8)$ bits for OLE
+and triples. For all polynomial $N\ge n^5$ both lengths are
+$o(N\log P)$, including with a modulus fixed at capacity $n^5$.
+They are also $o(N)$ for OLE and triples at every allowed width,
+and for VOLE when $b=n$.
 \end{theorem}
 
-The result concerns a prescribed finite batch. The receiver alone can
-choose an input. Setup may use large temporary arrays, and silence
-begins with expansion. We make no claim of active security, adaptive
-corruption, an unbounded random-access correlation function, a concrete
-security level or practical throughput. The exactness claim concerns
-the equation. The distributions incur small statistical losses, and
-pseudorandomness is conditional on the stated LWE assumption.
+The public batch is fixed before setup, which scans the batch and
+can require large temporary arrays. The correlations are for one
+use. Only the VOLE scalar can be supplied as input. We make no claim
+of active or adaptive security, a general indexed correlation function
+or practical throughput. Zero error concerns the equations.
+The distributions incur small statistical losses, and their
+pseudorandomness depends on the stated LWE assumption.
 
 \subsection{Completion games}\label{sec:games}
-Write $K_S,K_R$ for the stored keys, and use their actual expansions on
-both sides of each comparison. For fresh independent $D_0,U$ as above,
-the two games are
+
+Write $K_p$ for a stored key and $V_p$ for the entire local view,
+including the key, inputs, random tape, sent and received messages
+and deterministic computations. Write $W_p$ for either $K_p$ or $V_p$.
+Every comparison keeps the exposed party's real marginal and uses
+its actual expansion. Capital letters denoting fresh operands or
+output shares below are mutually independent uniforms of the
+corresponding types, independent of the entire real experiment.
+
+\paragraph{VOLE.}
+Index the parties by $S,R$. For the random scalar the ideal joint law
+is $(U,W,D_0,W+D_0U)$ in the order $(u,w,\Delta,v)$. We require
+computational indistinguishability from that law and
 \begin{equation}\label{eq:games}
- (K_S,\Delta,v)\simeq_c(K_S,D_0,w+D_0u),\qquad
- (K_R,u,w)\simeq_c(K_R,U,v-\Delta U).
+\begin{aligned}
+ (W_S,\Delta,v)&\simeq_c(W_S,D_0,w+D_0u),\\
+ (W_R,u,w)&\simeq_c(W_R,U,v-\Delta U).
+\end{aligned}
 \end{equation}
-Either exposed key may be accompanied by that party's entire passive
-view, including its inputs, local random tape and all messages. The
-exposed marginal is real. For a fixed external scalar the first game
-is replaced by sender privacy for two fixed inputs. A public constant
-could be distinguished from a fresh uniform scalar. These games ask
-for a completion of the other party's outputs given one side. Neither
-requires a short key for a prescribed long uniform vector.
+For each fixed scalar use that value in the joint and receiver
+games. Replace the sender game by indistinguishability of $W_S$
+for any two fixed inputs chosen before private randomness.
+
+\paragraph{Random OLE.}
+In addition to the two completions we require the joint comparison
+in the last line of
+\begin{equation}\label{eq:olegames}
+\begin{aligned}
+ (W_0,y,z_1)&\simeq_c(W_0,Y,x\odot Y-z_0),\\
+ (W_1,x,z_0)&\simeq_c(W_1,X,X\odot y-z_1),\\
+ (x,z_0,y,z_1)&\simeq_c(X,Z,Y,X\odot Y-Z).
+\end{aligned}
+\end{equation}
+
+\paragraph{Beaver triples.}
+For either $p$ put $\bar p=1-p$. Compare
+$(W_p,a_{\bar p},b_{\bar p},c_{\bar p})$ to
+\[
+ \bigl(W_p,A,B,(a_p+A)\odot(b_p+B)-c_p\bigr).
+\]
+The ideal joint law draws all four operand shares and $c_0$
+independently uniformly and fills in $c_1$ by the product identity.
+
+\paragraph{Setup simulation for OLE and triples.}
+For either $p$ separately, with distributed setup on the left and
+dealer generation on the right, we require
+\begin{equation}\label{eq:sim}
+ (K_0,K_1,V_p)\simeq_c(K_0,K_1,\mathsf{Sim}_p(K_p)).
+\end{equation}
+The simulator receives only the indicated key and public parameters.
+None of the games requires a short key opening to a prescribed long
+uniform vector.
 
 The relation $\simeq_c$ quantifies over polynomial-time distinguishers
-with the uniformity convention of the assumption. Fixed public data and
-scalar inputs can be efficiently generated or supplied as advice in
-the nonuniform variant. Statistical distance $\mathrm{TV}$ is half the
-$\ell_1$ distance. We use convexity, monotonicity under common
-postprocessing and the bound by the disagreement probability of any
-coupling. Each computational hybrid has polynomially many steps.
-Averaging over a uniform step telescopes the endpoint difference
-divided by the number of steps.
+with the uniformity convention of the assumption. Public data and
+fixed scalar inputs can be efficiently generated, or supplied as
+advice in the nonuniform variant. Statistical distance $\mathrm{TV}$
+is half the $\ell_1$ distance. We use convexity, monotonicity under
+common postprocessing and the bound by the disagreement probability
+of any coupling.
 
-\paragraph{Structure of the proof.}
-Section~\ref{sec:params} fixes a single LWE distribution.
-Section~\ref{sec:interface} specifies the encrypted generator used in
-Sections~\ref{sec:masks} and~\ref{sec:privacy} to prove the dealer
-claims. Sections~\ref{sec:prg} and~\ref{sec:eval} construct this
-generator. Section~\ref{sec:setup} proves the full-view reductions
-and length bounds. Section~\ref{sec:sharp} identifies the hypotheses
-behind the local rounding obstructions. Section~\ref{sec:related}
-compares the models and Section~\ref{sec:finite} reports finite checks.
+\paragraph{Proof outline.}
+Sections~\ref{sec:params}--\ref{sec:privacy} give the parameters,
+guard and VOLE dealer proof. Section~\ref{sec:oledealer} develops
+the product interface and proves the OLE dealer games.
+Sections~\ref{sec:prg} and~\ref{sec:eval} implement the interfaces
+and justify their replacement bounds. Sections~\ref{sec:setup}
+and~\ref{sec:olesetup} give the distributed protocols, the triple
+conversion and the resource bounds. Section~\ref{sec:sharp} studies
+the limits of local conversion. Sections~\ref{sec:related}
+and~\ref{sec:finite} compare prior results and report finite checks.
 
 \section{Parameters and the LWE assumption}\label{sec:params}
 
-All length logarithms are to base two. We use least nonnegative
-representatives unless specified otherwise and write
-$\mathbb Z_q=\mathbb Z/q\mathbb Z$. The indices are $1\le j\le N$,
-$0\le\ell<b'=b+n$, $1\le i\le n$ and $0\le r<b$.
-The number of binary outputs is $N'$, and $B$ counts rounding cells.
+All length logarithms are binary. Use least nonnegative representatives
+unless specified otherwise, and write $\mathbb Z_q=\mathbb Z/q\mathbb Z$.
+Put $b'=b+n$, $N'=Nb'$ and $c=\lceil\log(2n^2+1)\rceil$.
+Each private generator produces $N'$ bits. A product of two such
+strings at matching coordinates requires $M=N(b')^2$ bit products.
+For OLE use $r=1+\lceil\log n\rceil^2$ independent right summands.
+The local digit index $r$ in the VOLE construction is unrelated.
+
+The following two parameter choices share one rule for the modulus.
+The quantity $W_*$ sets
+the size of the guard, $\alpha$ accounts for errors in the last gate
+and $\chi n$ is the entropy margin in the binary generator.
 \[
- N'=Nb',\qquad c=\lceil\log(2n^2+1)\rceil,\qquad
- \omega=\lceil\log(256N'b)\rceil,\qquad B=2^\omega .
+\begin{array}{lccc}
+\toprule
+ & W_* & \alpha & \chi\\
+\midrule
+\text{VOLE} & bN' & 1 & 2\\
+\text{OLE and triples} & M & 4 & 4\\
+\bottomrule
+\end{array}
+\qquad
+\begin{aligned}
+ \omega&=\lceil\log(256W_*)\rceil,\\
+ B&=2^\omega,\qquad 256W_*\le B<512W_* .
+\end{aligned}
 \]
-Thus $256N'b\le B<512N'b$.
 For a trial exponent $k$ define
 \[
  d_*=n+1,\quad D=d_*k,\quad D'=(n+2)k,\quad
- \nu=nk,\quad m_o=D+2n,\quad E=\nu Dn^2 .
+ \nu=nk,\quad m_o=D+2n,\quad E=\alpha\nu Dn^2 .
 \]
-We take the least $k\ge\max(4c+8,\omega+4)$ satisfying
+Take the least $k\ge\max(4c+8,\omega+4)$ satisfying
 \begin{equation}\label{eq:modulus}
- q=2^k>\max\{32E,\ 128bN'B(4E+1),\ 8m_o n^2\}.
+ q=2^k>\max\{32E,\ 128W_*B(4E+1),\ 8m_o n^2\}.
 \end{equation}
-In particular $L=q/B=2^{k-\omega}$ is an even integer and
-$L>128bN'(4E+1)>8E$. The right side of \eqref{eq:modulus} is at most a fixed polynomial
+Then $L=q/B$ is even and $L>128W_*(4E+1)>8E$.
+The right side of \eqref{eq:modulus} is at most a fixed polynomial
 in $n,N,b$ times $k^2$. Both lower bounds on $k$ are logarithmic in
 $n(N+1)(b+1)$. A sufficiently large constant times that logarithm
-therefore suffices, proving the asserted polynomial bound on $q$.
-This choice is identical for all $P$ of the same width. No factorization
-or divisibility relation between $P$ and $q$ is used.
+therefore suffices. The choice is identical for all $P$ of the same
+width. Neither a factorization of $P$ nor a divisibility relation
+between $P$ and $q$ is used.
+
+For each construction the assumption is at its selected modulus.
+One can also use the OLE value of $k$ for all three while keeping
+the other parameters of each row, since $M\ge bN'$ and all the VOLE
+inequalities then hold. For blocking, the size in \eqref{eq:modulus}
+is the public block capacity.
 
 \begin{assumption}[Plain decisional LWE]\label{ass:lwe}
-For the modulus $q$ in \eqref{eq:modulus} and one uniform $s\in\mathbb Z_q^n$, polynomially
-many fresh rows
+For the modulus $q$ in \eqref{eq:modulus} and one uniform
+$s\in\mathbb Z_q^n$, any polynomial number of fresh rows
 \[
  (a_0,-a_0^\top s+e)\in\mathbb Z_q^{n+1}
 \]
@@ -253,9 +308,49 @@ costs at most $(2n^2+1)2^{-4n}$ in TV. These losses are negligible
 even summed over polynomially many rows. Thus the assumption applies
 to the bounded rows below, while $|e|\le n^2$ holds deterministically.
 
-\section{The encrypted binary generator}\label{sec:interface}
+\subsection{Reduction and sampling conventions}\label{sec:reductions}
 
-Sections~\ref{sec:prg} and~\ref{sec:eval} establish three properties.
+Let $\delta_t$ bound the distinguishing advantage on $t$ bounded
+rows for the reductions in this paper. A true LWE advantage plus
+$t$ times the one-error distance of Section~\ref{sec:sampler}
+suffices by a row-by-row coupling. For finite bounds we allow the
+reductions exact \emph{auxiliary} uniform draws, including ideal
+residues and hybrid indices. To draw from a set of size $v>1$ use
+$\lceil\log v\rceil$ fresh bits per trial and reject values at least
+$v$. A singleton needs no coins. Each trial succeeds with probability
+at least $1/2$. If at most $d(n)$ auxiliary draws are used, capping
+each at $n$ trials and substituting zero on exhaustion changes either
+acceptance probability by at most $d(n)2^{-n}$. Thus the exact-draw
+advantage is bounded by a strict polynomial-time advantage plus
+$2d(n)2^{-n}$, negligible for polynomial $d$. The actual protocols
+always use bounded tapes.
+
+For uniform asymptotic security, average \emph{signed} differences
+over a uniformly selected transition among like challenges, reversing
+the test bit when its orientation is reversed. The average times the
+number of transitions equals their signed sum. There are only
+constantly many row-count types, and each group has polynomially
+many efficiently indexed transitions. Equivalently one may pad an
+index range with identity transitions to the next power of two.
+This argument uses a uniform reduction for the sum, without assuming
+that a moving maximum of pointwise negligible advantages is negligible.
+
+For a residue vector and a private description
+with $\ell_*$ successive control layers we use the bounds
+\[
+ \xi=J_{\mathrm{tot}}(\delta_{2n}+2^{-\chi n/2-1})+N2^{-n},
+ \qquad \zeta_{\mathrm{desc}}(\ell_*)=\delta_a+\ell_*\delta_{\nu D}.
+\]
+Here $a$ is the seed length and $J_{\mathrm{tot}}$ counts \emph{all}
+stretch calls. Sections~\ref{sec:tree} and~\ref{sec:hiding} derive
+these bounds. They are independent of the dealer security proofs.
+
+\section{The VOLE interface}\label{sec:interface}
+
+Use the VOLE parameters, with $1\le j\le N$, $0\le\ell<b'$,
+$1\le i\le n$ and $0\le r<b$ for the coordinate, bit, share
+and scalar digit indices. Sections~\ref{sec:prg} and~\ref{sec:eval}
+establish three properties.
 The sender transmits a short description $\mathcal C$ in setup.
 Each party evaluates it locally to obtain the array of columns.
 
@@ -322,7 +417,7 @@ A uniform $T$ has a uniform phase on each column by its last coordinate.
 Each cell contains exactly $L$ residues and each radius-$2E$ cut
 neighborhood contains $4E+1$. A union bound gives
 \begin{equation}\label{eq:guard}
- \Pr_{\mathcal T}[T\notin G_{2E}^{\mathrm{inner}}]
+ \Pr_{T\gets\mathcal T}[T\notin G_{2E}^{\mathrm{inner}}]
  \le \epsilon:=\frac{2N'}{B}+\frac{N'B(4E+1)}{q}
  <\frac{1}{64b}.
 \end{equation}
@@ -411,7 +506,7 @@ This is distributivity in a residue ring. Even when $P=2$, when $R$
 has zero divisors, or when the integer sum of shares exceeds $P$, no
 inverse or cancellation of a nonunit is used.
 
-\section{Scalar privacy and joint security}\label{sec:privacy}
+\section{VOLE dealer security}\label{sec:privacy}
 
 \subsection{A common component for a whole scalar share}\label{sec:common}
 
@@ -508,14 +603,252 @@ The proof works for a random scalar and for every fixed scalar.
 
 \subsection{Joint outputs without keys}\label{sec:joint}
 
-The independent pad appears only in two additions.
+When both keys are hidden, the independent pad appears only in
+two additions.
 By Section~\ref{sec:interface} we can replace $\pi$ by a uniform vector.
 Conditional on all other coins, $w$ is then uniform and $v=w+\Delta u$.
 It suffices to retain $u,\Delta$ and an independent uniform $w$.
 We replace $P_R(x)$ by a uniform vector and, for a random input,
-the capped scalar by a uniform scalar at cost at most $2^{-n}$. There are two bit-to-residue
-losses of at most $N2^{-n}$ in this argument. Neither exposure proof
+the capped scalar by a uniform scalar at cost at most $2^{-n}$. There are two
+bit-to-residue losses of at most $N2^{-n}$ in this argument. Neither exposure proof
 treats the pad as secret from the exposed party.
+
+\section{Random OLE from encrypted bit products}\label{sec:oledealer}
+
+Use the OLE row of Section~\ref{sec:params} throughout this section.
+In particular $r=1+\lceil\log n\rceil^2$ counts right summands.
+We write $x,y$ for the two \emph{vectors} of \eqref{eq:olegames} and
+$\rho,\lambda_i$ for the private seeds. Write $P_R$ for the residue
+generator of Section~\ref{sec:interface} with the OLE seed length and
+entropy margin.
+
+\subsection{The product interface}\label{sec:prodinterface}
+
+Draw $\rho,\lambda_1,\ldots,\lambda_r,\sigma$ independently uniformly
+on $a$ bits. Let $u_{jh}$ and $v_{ijh'}$ be the clear bits at coordinate
+$j$ from $\rho$ and $\lambda_i$, respectively, with $0\le h,h'<b'$.
+Party 0 generates one private description for $\rho$. Party 1
+generates one for each $\lambda_i$. Each description uses a separate sequence of
+$\ell_*+1$ independent uniform secrets in $\mathbb Z_q^n$.
+The descriptions yield bit columns at scale $q/4$ under their
+respective terminal secrets. The common left description serves
+all $r$ pairs.
+
+At each $i$ draw two independent uniform shares
+$s_{0i},s_{1i}\in\mathbb Z_q^n$. Put $s_i=s_{0i}+s_{1i}$ and
+$S_i=(s_i,1,0)$. A final array for this pair encodes the $2\nu$
+bits of the two terminal secrets under $s_i$ using one control of
+$D$ columns per bit. Each column uses a fresh uniform top and one
+independent bounded error from each party. All these coins and
+shares are fresh across indices. Section~\ref{sec:jointgate}
+specifies the columns and proves the following interface.
+
+\begin{enumerate}
+\item From the public arrays $\mathcal C$ (all private descriptions
+and final arrays), either party computes $M$ columns
+$Y_{ijhh'}\in\mathbb Z_q^{n+2}$ ending in 1 per index, with
+\begin{equation}\label{eq:productphase}
+ S_i^\top Y_{ijhh'}=L u_{jh}v_{ijh'}+e_{ijhh'}\pmod q,\qquad
+ |e_{ijhh'}|\le E .
+\end{equation}
+This is pointwise on generated arrays. Evaluation is total on all
+arrays of the prescribed shape. A column at $i$ uses only the left
+description, the $i$th right description and the $i$th final array.
+\item Once all later uses of a private terminal secret have been
+removed, its description can be replaced by independent uniform
+arrays at cost $\zeta=\zeta_{\mathrm{desc}}(\ell_*)$, even given its seed. The
+secret sequence of this description must remain hidden.
+\item Given the earlier secrets and either party's share $s_{pi}$
+and all its errors for this final array, the array can be replaced
+by an independent uniform one at cost $\theta=\delta_{2\nu D}$.
+This replacement requires that the other share and its errors be
+unused outside the array. It does not authorize revealing the shift
+$S_i$.
+\end{enumerate}
+
+\subsection{One mask trial per summand}\label{sec:olemask}
+
+For the $M$ columns at $i$, let $G_i$ be the good set of
+Section~\ref{sec:round} and $H_i$ its inner set, using exactly
+the same two tests with the OLE parameters. The appended 1 and the
+union bound in \eqref{eq:guard} give, even for arbitrary arrays,
+\[
+ \Pr_{U\gets\mathcal T}[U\notin H_i]\le
+ \epsilon_*:=2M/B+M(4E+1)/L<1/64.
+\]
+The first term is at most $1/128$ and the second is strictly smaller.
+For real arrays Lemma~\ref{lem:lift} with shift bit 1 and the
+upward-step argument of Lemma~\ref{lem:product} give, for every
+column $Y=Y_{ijhh'}$,
+\[
+\begin{aligned}
+ T\in G_i&\ \Longrightarrow\
+ R_B(T^\top Y)-R_B((T-S_i)^\top Y)=u_{jh}v_{ijh'}
+                                      \quad\text{in }\mathbb Z,\\
+ A\in H_i&\ \Longrightarrow\ A+S_i\in G_i .
+\end{aligned}
+\]
+Indeed the first step decreases the center by zero or one cell and
+changes the offset by at most $E$. The second increases the center
+by at most one cell from a label at most $B-2$, leaving cut distance
+strictly greater than $E$.
+
+Draw independent uniform $U_i\in\mathcal T=\mathbb Z_q^{n+2}$,
+independently of all preceding data, and set
+\[
+ T_i=\begin{cases}U_i& U_i\in G_i,\\
+ T_{\mathrm{fb}}& U_i\notin G_i,\end{cases}
+ \qquad A_i=T_i-S_i .
+\]
+Here $T_{\mathrm{fb}}=(0,\ldots,0,L)$ passes even the inner test. Each
+trial is used once, so the law of $T_i$ includes the full fallback
+mass. Both keys contain $\sigma,\mathcal C$. In addition,
+\begin{itemize}
+\item $K_0$ stores $\rho$ and all $A_i$,
+\item $K_1$ stores all $(\lambda_i,T_i,U_i)$,
+\item each $K_p$ stores the secret sequences for its own descriptions,
+all $s_{pi}$ and its error in every final control column, encoded in
+$c$ bits by adding $n^2$.
+\end{itemize}
+The last data and the raw trials allow the simulation
+in \eqref{eq:sim}. They are counted even though expansion can
+discard them.
+
+\subsection{Expansion and correctness}
+
+For a list of masks $D^*=(D_i^*)_i$ compute the vector with entries
+\[
+ F_j(D^*)=\sum_{i=1}^r\sum_{h,h'=0}^{b'-1}2^{h+h'}
+ R_B((D_i^*)^\top Y_{ijhh'})\pmod P .
+\]
+With $\pi=P_R(\sigma)$ return
+\begin{equation}\label{eq:oleout}
+\begin{aligned}
+ x&=P_R(\rho),& z_0&=-\pi-F(A),\\
+ y&=\sum_{i=1}^r P_R(\lambda_i),& z_1&=\pi+F(T).
+\end{aligned}
+\end{equation}
+Before reduction the difference of the two weighted label sums is
+\[
+ \left(\sum_h 2^h u_{jh}\right)
+ \left(\sum_{i,h'}2^{h'}v_{ijh'}\right).
+\]
+The pad cancels, giving $z_0+z_1=x\odot y$ in $R^N$ on every tape.
+Neither integer factor nor its product has to fit in $\mathbb Z_q$.
+
+\subsection{Exposing the right key}\label{sec:rightkey}
+
+At real endpoints express the opposite product share by completion
+as in \eqref{eq:olegames}. Retain that formula throughout the hybrids,
+including on arrays for which \eqref{eq:productphase} need not hold.
+
+With $K_1$ exposed, replace every final array by uniform in succession.
+The key needs $s_{1i}$ and its errors, together with $U_i,T_i$.
+These masks are obtained by applying the public test to the trial
+and the current columns. No computation uses $s_{0i}$ outside the
+array. The left terminal secret now has no later use. Replace the
+left description by uniform, then replace $P_R(\rho)$ by an
+independent $X$. At this step the seed has no other use. Reverse
+the description and array replacements with $X$ independent and
+with the same public mask rule. This restores the real marginal of
+$K_1$, at total cost at most $2(r\theta+\zeta)+\xi$.
+
+\subsection{Exposing the left key}\label{sec:leftkey}
+
+With $K_0$ exposed, the shift in $A_i=T_i-S_i$ seems to require the
+missing share $s_{1i}$ even after the final array is supplied.
+We eliminate this dependence on part of the law \emph{before}
+invoking the array replacement.
+
+Let $\mathcal D$ denote all data generated before the trials,
+including the seeds, the left and all right secret sequences,
+both final shares at each index, errors and arrays. Conditional on $\mathcal D$ the
+trial law is the product of $r$ uniform laws on $\mathcal T$.
+Mark $i$ on the event $\mathcal F_i=\{U_i-S_i\in H_i\}$. These
+marks are used only in the proof. On $\mathcal F_i$ the upward
+step proves $U_i\in G_i$, so $T_i=U_i$. For every $a_*\in\mathcal T$,
+\begin{equation}\label{eq:mark}
+ \Pr[A_i=a_*,\,\mathcal F_i\mid\mathcal D]
+    =\frac{\mathbf 1\{a_*\in H_i\}}{|\mathcal T|}.
+\end{equation}
+This is an \emph{unnormalized} mass. If $a_*\in H_i$, the unique
+marked preimage is $U_i=a_*+S_i$. Otherwise there is none.
+All fallback preimages are unmarked, even if they produce the
+same observed mask as an accepted trial. Formula~\eqref{eq:mark}
+can be implemented by drawing $a_*$ uniformly on all of
+$\mathcal T$ and returning test value zero outside $H_i$. The
+test uses the public columns alone. For any function
+$\psi\colon\mathcal T\to[0,1]$ we obtain
+\[
+ \mathbb E[\mathbf 1_{\mathcal F_i}\psi(A_i)\mid\mathcal D]
+ =\frac{1}{|\mathcal T|}\sum_{a_*\in H_i}\psi(a_*).
+\]
+It also holds with other trials fixed, since the trial tapes are
+jointly independent of $\mathcal D$ and independent of each other.
+The weight $|H_i|/|\mathcal T|$ is retained without estimating it.
+
+Conditional independence gives
+\[
+ \Pr[\text{no mark}\mid\mathcal D]
+ =\prod_{i=1}^r(1-|H_i|/|\mathcal T|)
+ \le \epsilon_*^r <64^{-r}.
+\]
+This is negligible for $r=1+\lceil\log n\rceil^2$. No independence
+of the arrays is presumed, and all pairs may use the same left
+description.
+
+Fix a Boolean distinguisher $D_0$ for the first line of
+\eqref{eq:olegames} with $W_0=K_0$. Write
+$B_i=\mathcal F_i\cap\bigcap_{j<i}\mathcal F_j^c$.
+Compare the expectations of $\mathbf 1_{B_i}D_0$ at the two
+endpoints, with the opposite product share computed by completion.
+For each fixed $i$ use the following bounded tests.
+\begin{enumerate}
+\item Generate the other indices honestly, including their masks and
+shifts. Return zero on any earlier mark. At $i$ draw a uniform
+$a_*$ on $\mathcal T$, return zero on a miss of $H_i$ and otherwise
+use $A_i=a_*$. Run $D_0$ on the key and completion.
+By \eqref{eq:mark} and conditional independence, averaging this
+test over $\mathcal D$ gives exactly the real contribution.
+Neither $T_i$ nor $U_i$ is needed for the exposed key.
+\item Replace just the $i$th final array by uniform, at cost $\theta$.
+The reduction knows the earlier secrets, $s_{0i}$ and its errors.
+Neither $s_{1i}$ nor its errors are needed outside the array. Evaluate
+the public inner test on the current array. No phase identity is
+assumed after the replacement.
+\item Replace just the private description of $\lambda_i$ by uniform,
+at cost $\zeta$. Its only use of the terminal secret outside that
+description was in the array already replaced. All other descriptions
+remain real.
+\item The seed $\lambda_i$ now occurs only in $P_R(\lambda_i)$ in
+the completion. Replace that summand by an independent uniform
+vector at cost $\xi$. Conditional on the other summands, the
+exposed data and the preceding mask tests, its sum with the other
+summands is uniform by translation in $R^N$. Use a fresh $Y$ for
+that sum.
+\item Reverse the last description replacement and then the final
+array replacement, retaining the same public tests and independent
+$Y$. Only after restoring the real arrays apply \eqref{eq:mark}
+again. The resulting expectation is the ideal contribution on
+$B_i$ with the original key marginal.
+\end{enumerate}
+The two contributions with no mark lie in the same interval
+$[0,\Pr(\text{no mark})]$. Summing over the disjoint events gives
+advantage at most
+\begin{equation}\label{eq:leftloss}
+ r(2\theta+2\zeta+\xi)+\epsilon_*^r .
+\end{equation}
+There is no rejection loop or division by a success probability.
+In particular the reduction never draws from the law of encrypted
+data conditioned on a mark.
+
+\subsection{Joint outputs}
+
+With both keys hidden replace $\pi$ by uniform. Conditional on the
+other coins $z_0$ is then uniform and $z_1=x\odot y-z_0$. Discard the
+internal data. Replace $P_R(\rho)$ and just one independent summand
+of $y$ by uniform. Translation invariance gives the joint ideal law
+at cost at most $3\xi$. Neither exposed-key proof hides the pad seed.
 
 \section{A binary pseudorandom generator from LWE}\label{sec:prg}
 
@@ -553,7 +886,9 @@ is uniform. Only this extractor is Toeplitz. All LWE rows are unstructured.
 
 \subsection{Stretch, iteration and tree expansion}\label{sec:tree}
 
-Set $m=2n$, $R_0=4nm$, $f=R_0-mc-2n>0$. Here
+Set $m=2n$, $R_0=4nm$, $f=R_0-mc-\chi n$ for the
+choice $\chi=2$ (VOLE) or $4$ (OLE and triples). Then
+$f\ge4n^2-4n>0$ since
 $2n^2+1\le 2^{2n}$ gives $c\le 2n$ for $n\ge2$. Integers are encoded
 low bit first, matrices in row order and tuples in displayed order. A step
 takes $(M_0,s,Z,h)$ with $M_0\in\mathbb Z_q^{m\times n}$,
@@ -561,18 +896,19 @@ $s\in\mathbb Z_q^n$, a tape of $R_0$ bits and the hash seed. It returns
 \[
  (M_0,-M_0s+e(Z),h,F_h(Z)),
 \]
-where successive $4n$-bit segments yield the errors of Section~\ref{sec:params}. Input
+where successive $4n$-bit segments yield the errors of
+Section~\ref{sec:sampler}. Input
 length and gain are
 \[
  \begin{aligned}
  a&=(mn+n)k+R_0+(R_0+f-1)=O(n^2k),\\
- g&=(m-n)k+f-R_0=n(k-2c-2)\ge nk/2 .
+ g&=(m-n)k+f-R_0=n(k-2c-\chi)\ge nk/2 .
  \end{aligned}
 \]
 Even given $e(Z),M_0,s,h$, the last block can be replaced in the joint
-law by fresh bits at cost at most $2^{-n-1}$ by \eqref{eq:hash} with $M=2^{mc}$.
-The first two blocks are then bounded LWE rows under one secret, with
-independent auxiliary bits. By Assumption~\ref{ass:lwe} and
+law by fresh bits at cost at most $2^{-\chi n/2-1}$ by \eqref{eq:hash} with $M=2^{mc}$.
+After discarding the secret and errors, the first two blocks are
+bounded LWE rows under one secret with independent auxiliary bits. By Assumption~\ref{ass:lwe} and
 Section~\ref{sec:sampler} they are pseudorandom. The step thus stretches
 $a$ bits to $a+g$ pseudorandom bits.
 
@@ -593,6 +929,11 @@ so a reduction can insert its challenge without knowing the input.
 The same argument replaces tree nodes from the root down. This uses
 polynomially many steps and proves property~1 of Section~\ref{sec:interface}. In the short cases only
 the prefix of a uniform seed or a single stretch is used.
+The total count $J_{\mathrm{tot}}$ is respectively 0, 1 or
+$(2^H-1)\lceil a/g\rceil$. Each stretch replacement costs at most
+$\delta_{2n}+2^{-\chi n/2-1}$. Adding the $N2^{-n}$ residue loss
+of Section~\ref{sec:interface} proves the bound $\xi$ for both
+parameter choices.
 
 \subsection{Circuit depth and uniform wiring}\label{sec:depth}
 
@@ -622,9 +963,12 @@ The following bounds give an explicit depth for a single step.
 \end{itemize}
 
 Thus $64k^2$ layers suffice per step. The finite
-implementation uses a carry-save sum and an eight-bit comparison at
-$n=2$ and checks its depth against the same budget. Padding paths with
-copies, including a final copy and an export, gives depth
+implementations use a carry-save sum and an eight-bit comparison at
+$n=2$ and check the depth against the same budget. In a carry-save sum
+one level of full adders takes at most six layers and reduces $v\ge3$
+words to $\lceil 2v/3\rceil$, leaving one ripple addition at the end.
+For VOLE, align paths with copies and add a final copy and an export.
+The resulting depth satisfies
 \begin{equation}\label{eq:depth}
  \mathcal L\le 2+64k^2 J,\qquad
  J=\begin{cases}
@@ -633,6 +977,9 @@ copies, including a final copy and an export, gives depth
  H\lceil a/g\rceil & N'>a+g.
  \end{cases}
 \end{equation}
+For each OLE description, add only a final copy at scale $q/4$.
+Its private depth is $\ell_*\le1+64k^2J$ with $J$ evaluated at its
+own $a,g$. The joint AND layer is counted separately.
 Since $\lceil a/g\rceil=O(n)$ and $H=O(k)$, this is $O(nk^3)$.
 The doubler tree has $O(1+N'/a)$ nodes. With copies the size is
 $N\,\mathrm{poly}(n,b,k)$. A fixed uniform wiring algorithm constructs
@@ -640,11 +987,21 @@ these circuits locally. There is no encrypted reduction modulo $P$.
 
 \section{Public evaluation of encrypted bits}\label{sec:eval}
 
+The construction uses gadget decomposition and encrypted selection
+in the tradition of Gentry, Sahai and Waters~\cite{gsw}.
+Refreshing via a rounded phase under an old key draws on
+Alperin-Sheriff and Peikert~\cite{ap} and the accumulator technique
+of Ducas and Micciancio~\cite{dm}. We give the operations and error
+bounds explicitly, including the case where inputs have different
+secrets and the output secret is shared.
+
 The phase of a column $C\in\mathbb Z_q^{d_*}$ under $s$ is
 $(s^+)^\top C\bmod q$, where $s^+=(s,1)$. A fresh encryption of $z$
 is a transposed bounded LWE row plus $z$ in its last coordinate. Its
-phase is $z+e$. The construction below refreshes at each layer so the
-bound in \eqref{eq:phase} does not grow with circuit depth.
+phase is $z+e$. We refresh each private layer under a new secret, so the
+error bound stays independent of the circuit depth. First consider
+a single old secret. Section~\ref{sec:jointgate} treats the two
+old secrets of a joint AND.
 
 \subsection{Controlled selection under a new key}\label{sec:select}
 
@@ -655,7 +1012,7 @@ Then $G_0\mathrm{bits}(C)=C$. Under a new secret, publish a control
 $M_\beta$ for a bit $\beta$ by taking $D$ independent fresh encryptions
 of 0 and adding $\beta G_0$. For two columns under that secret use
 \begin{equation}\label{eq:select}
- \mathrm{Sel}(X,Y;M_\beta)=X+M_\beta\,\mathrm{bits}(Y-X).
+ \mathrm{Sel}(X,Y,M_\beta)=X+M_\beta\,\mathrm{bits}(Y-X).
 \end{equation}
 Its phase equals the phase of $X$ when $\beta=0$ and the phase of $Y$
 when $\beta=1$, plus the inner product of the control errors with the
@@ -699,7 +1056,8 @@ Gate & Nonzero value & Indices $j_0$ giving that value \\
 \midrule
 NAND & $q/4$ & 0, 1 \\
 Copy & $q/4$ & 1, 2 \\
-Export & $L$ & 1, 2 \\
+VOLE export & $L$ & 1, 2 \\
+Joint AND & $L$ & 2 \\
 \bottomrule
 \end{tabular*}
 \end{table}
@@ -708,19 +1066,19 @@ The value at 2 for a unary gate is immaterial, since its decoded input
 is 0 or 1. For $t=1,\ldots,\nu$ simultaneously update the table by
 \[
  X^{(t)}_{r_0}=\mathrm{Sel}
- (X^{(t-1)}_{r_0},X^{(t-1)}_{r_0+l_t};M_{\beta_t}).
+ (X^{(t-1)}_{r_0},X^{(t-1)}_{r_0+l_t},M_{\beta_t}).
 \]
 All indices are taken modulo $Q$. By induction using \eqref{eq:select}, the phase
 of the entry at $r_0$ is $f_0(r_0+\sum_{i\le t}\beta_i l_i)$ up to
 error $tDn^2$. Only one old table error is inherited at each step.
 The output is $X^{(\nu)}_{l_0}$. By \eqref{eq:quarter} its value is correct at the requested
-scale with error at most $\nu Dn^2=E$. Previous wire errors affected
+scale with error at most $\nu Dn^2=E/\alpha\le E$. Previous wire errors affected
 the index test, and do not add to this bound. Constants can be supplied
 as trivial columns. Every operation is public and takes polynomial time.
 
 \subsection{The public description and its hiding property}\label{sec:hiding}
 
-The generator samples independent uniform secrets $s_0,\ldots,s_{\mathcal L}\in\mathbb Z_q^n$. The description
+The VOLE generator samples independent uniform secrets $s_0,\ldots,s_{\mathcal L}\in\mathbb Z_q^n$. The description
 has the $a$ input encryptions at scale $q/4$ under $s_0$, and for each
 $i=1,\ldots,\mathcal L$ one control per bit of $s_{i-1}$ under $s_i$.
 All zero encryptions use fresh rows. The evaluator refreshes each layer of the fixed circuit. If $C_{j,\ell}$ is an exported bit column,
@@ -742,11 +1100,75 @@ same for the known input bits under $s_0$. This gives exactly the law
 of $(x,\mathcal C_*)$. No key is encrypted under itself. The last
 secret is never furnished to this reduction's distinguisher.
 
-\section{Distributed setup, full views and cost}\label{sec:setup}
+The same argument for a private OLE description stops after
+$\ell_*$ layers, keeping the final copy at scale $q/4$ under the
+terminal secret. Each control layer has $\nu D$ rows and the initial
+layer has $a$ rows, giving precisely the bound
+$\zeta_{\mathrm{desc}}(\ell_*)$ of Section~\ref{sec:reductions}. For VOLE the
+corresponding bound is $\zeta_{\mathrm{desc}}(\mathcal L)$. This replacement requires
+that later arrays which encode the terminal secret have already been
+removed or made independent.
+
+\subsection{A joint final gate under a shared secret}\label{sec:jointgate}
+
+For each $i$, take the bits of the terminal left secret followed
+by those of the $i$th terminal right secret. For each such bit
+$\beta$ and each gadget column $g=(g_a,g_b)$ of $G_0$ use the
+corresponding public control column
+\begin{equation}\label{eq:finalarray}
+ (w,b_*)=(a_0+\beta g_a,\
+ -a_0^\top(s_{0i}+s_{1i})+e_0+e_1+\beta g_b)\pmod q .
+\end{equation}
+Here $a_0\in\mathbb Z_q^n$ is uniform and $e_0,e_1$ are independent
+bounded errors, fresh per column. The owner of $\beta$ will sample
+$a_0$ in distributed setup. Both parties store their own share and
+error values as specified in Section~\ref{sec:olemask}. The new
+secret $s_i$ is never used as an old secret. There are $2\nu$
+controls at $i$, shared by all $M$ evaluations.
+
+\paragraph{Reading two encrypted bits.}
+For each pair at $(i,j,h,h')$ concatenate the two public tops in the
+same order as their old secrets, and add the two bottoms modulo $q$.
+Under the concatenated old secret the resulting phase is the sum of
+the input phases. It differs from $(u_{jh}+v_{ijh'})q/4$ by at most
+$2E$. Each private layer has error at most $\nu Dn^2=E/4$.
+Use the calculation of Section~\ref{sec:refresh} with $2\nu$
+old bits and $Q=8(2\nu+1)$. Its bound becomes
+\[
+ \frac{2\nu+1}{2Q}+\frac{2E}{q}<\frac18 .
+\]
+Thus the decoded quarter is 2 exactly when both bits are 1.
+Initialize by the joint AND row in Table~\ref{tab:gate} and use
+\eqref{eq:select} with the controls of \eqref{eq:finalarray}. Each
+control column now has error at most $2n^2$. The same induction
+inherits only one previous table error, giving a final bound
+$2\nu D(2n^2)=E$. Appending a 1 to the output gives
+\eqref{eq:productphase}, simultaneously for all calls, even with
+control reuse. The circuit never multiplies two noisy columns.
+
+\paragraph{Hiding a final array.}
+Fix the earlier secrets, the exposed $s_{pi}$ and its error values.
+The reduction knows the bit $\beta$ for every control. For each
+challenge row $(a_0,b')$ under the other share output
+\[
+ (a_0+\beta g_a,\ b'-a_0^\top s_{pi}+e_p+\beta g_b).
+\]
+A bounded LWE challenge gives \eqref{eq:finalarray} exactly.
+For fixed auxiliary data the transformation is bijective on each
+uniform row, first translating its top and then translating its
+bottom given the top. Hence $2\nu D$ rows give the claimed
+$\theta$ bound, provided no other step needs the hidden share or
+its errors. This includes the exposed owner's ability to recover
+$a_0$ from its own $\beta$ and $w$. The hypotheses were checked
+in Sections~\ref{sec:rightkey} and~\ref{sec:leftkey}. In the latter
+case they follow from the public test in \eqref{eq:mark}, which
+used only the real-array phase calculation.
+
+\section{String transfer and distributed VOLE}\label{sec:setup}
 
 \subsection{One-out-of-two string transfer}\label{sec:transfer}
 
-We implement oblivious transfer (OT) of one of two $D'$-bit strings
+We implement oblivious transfer (OT) of one of two $H_o$-bit strings
 using the same bounded rows as in Section~\ref{sec:params}.
 The chooser with bit $d$ sends two $m_o\times d_*$ matrices. Matrix $d$
 consists of bounded LWE rows for a fresh secret known to the chooser.
@@ -757,7 +1179,7 @@ to matrix $M$, the sender samples a \emph{fresh} uniform $r_0\in\{0,1\}^{m_o}$ a
 \]
 The chooser rounds the chosen phase to the nearer of $0,q/2$. Its
 error has magnitude at most $m_o n^2<q/8$ for every tape. The pair of
-matrices is used for all $D'$ bits of the strings, and a new pair is
+matrices is used for all $H_o$ bits of the strings, and a new pair is
 used for each choice.
 
 By Section~\ref{sec:params}, the matrix pair is computationally
@@ -769,16 +1191,17 @@ most $\tfrac12\sqrt{2^{D-m_o}}=2^{-n-1}$ per unchosen ciphertext jointly
 with its matrix. For a repeated matrix, first condition on it. The
 fresh coins yield a product law for fixed messages. Its distance to a
 uniform product is bounded by the sum of the conditional distances.
-Averaging over the matrix gives $D'2^{-n-1}$ per transfer. This is an
-average over matrices, with the matrix included in the view. In our
-protocol the messages are independent of the matrices given the choice
+Averaging over the matrix gives $H_o2^{-n-1}$ per transfer. This is an
+average over matrices, with the matrix included in the view. In both
+protocols the messages are independent of the matrices given the choice
 and prior setup data. The same bound therefore holds with those data,
 the chosen encryption and the chooser's tape for drawing the uniform
 matrix, which is just its independent uniform entries.
 
 \subsection{Four messages over private channels}\label{sec:messages}
 
-The receiver is the chooser in $nb$ parallel transfers. The scalar
+For VOLE the receiver is the chooser in $nb$ parallel transfers
+of length $H_o=D'$. The scalar
 and mask samplers use the caps of Section~\ref{sec:dealer}.
 
 \begin{enumerate}
@@ -835,17 +1258,12 @@ cost at most $\eta$. This
 restores the real view jointly with its fresh completion. The argument
 assumes honest choices of matrices and fresh coins throughout.
 
-\paragraph{Reduction counts.} Let $\delta_t$ bound the distinguishing
-advantage on $t$ bounded rows for the polynomial-time reductions used
-above. Each such bound can be taken as the corresponding assumed LWE
-advantage plus $t$ times the one-error sampling distance of Section~\ref{sec:params}.
-Let $J_{\mathrm{tot}}$ count stretch invocations in one complete tree, so
-it is 0 or 1 in the short cases and
-$(2^H-1)\lceil a/g\rceil$ in the tree case. Set
-\[
- \xi=J_{\mathrm{tot}}(\delta_{2n}+2^{-n-1})+N2^{-n},
- \qquad \zeta=\delta_a+\mathcal L\delta_{\nu D}.
-\]
+\paragraph{Reduction counts.}
+Use the exact auxiliary sampling convention and bounds of
+Section~\ref{sec:reductions}, with $\chi=2$ and
+$\zeta=\zeta_{\mathrm{desc}}(\mathcal L)$. In particular a uniform ideal scalar or
+vector used during the return hybrids can be sampled with the
+negligible truncation loss specified there for strict reductions.
 The resulting upper bounds on distinguishing advantage are
 \[
  \begin{aligned}
@@ -885,7 +1303,7 @@ are all $O(nk)$. Thus
  K=O(n^4k^6+n^2 b k),\qquad
  C_{\mathrm{setup}}=O(n^4k^6+n^3 b k^2).
 \]
-At $N=n^5$, $k=O(\log n)$ for every fixed polynomial width bound.
+For polynomial $N\ge n^5$, $k=O(\log n)$ for every fixed polynomial width bound.
 Using $b/2\le\log P\le b$ also at $P=2$, the ratio for either quantity
 to $N\log P$ is
 \[
@@ -895,7 +1313,7 @@ For $b=n$ the ratio to $N$ is $O((k^6+k^2)/n)=o(1)$. For arbitrary
 polynomial $b$ only the normalization by $N\log P$ is asserted uniformly
 over these families.
 
-Each gate uses $\nu Q$ controlled selections of polynomial cost. Even
+Each VOLE gate uses $\nu Q$ controlled selections of polynomial cost. Even
 testing all $n$ candidates for every mask requires at most $n^2bN'$
 phase tests, each a short dot product and an integer comparison. The
 binary weights can be reduced modulo $P$ with $O(n+b)$-bit arithmetic.
@@ -907,7 +1325,7 @@ potentially high polynomial overhead.
 \subsection{Larger batches at a fixed modulus}\label{sec:blocks}
 
 At fixed $n,P$, we choose $q$ by \eqref{eq:modulus} once at capacity
-$M=n^5$. For polynomial $N\ge M$ we run $\lceil N/M\rceil$ instances
+$M_0=n^5$. For polynomial $N\ge M_0$ we run $\lceil N/M_0\rceil$ instances
 with a \emph{single} scalar, resampled shares and otherwise independent
 coins in every block. The last block uses the full circuit and guard.
 Only its output is truncated. A random scalar is sampled only once.
@@ -923,21 +1341,229 @@ give joint security by the same conditional hybrids. Polynomially
 many blocks preserve negligible losses, and deterministic truncation
 preserves the relation and all games. Total key and setup costs are each
 \[
- O\!\left(\left\lceil N/M\right\rceil
+ O\!\left(\left\lceil N/M_0\right\rceil
  (n^4k^6+n^3b k^2)\right)=o(N\log P),
 \]
-and $o(N)$ for $b=n$, since $\lceil N/M\rceil<2N/M$.
+and $o(N)$ for $b=n$, since $\lceil N/M_0\rceil<2N/M_0$.
 The modulus is fixed across batch lengths at a given width. The
 construction pays for a new pair of keys per block.
 
+\section{Distributed OLE and Beaver triples}\label{sec:olesetup}
+
+The owner of a terminal bit $\beta$ knows the unshifted top $a_0$
+of \eqref{eq:finalarray}. The other party knows a secret share needed
+to form the bottom. Showing that party both $a_0$ and the shifted
+top could reveal $\beta$. A string transfer supplies the chosen
+bottom contribution. Both parties add independent noise so that one
+fresh bounded error remains when either party's coins are exposed.
+
+\subsection{Four rounds for OLE}\label{sec:olerounds}
+
+For each of the $2\nu$ old bits at each index $i$, write $p$ for
+the owner, $\bar p=1-p$ for the other party and
+$(g_{a,j},g_{b,j})$ for gadget column $j$, $1\le j\le D$.
+Suppress $i$ on the shares $s_p$ and use a fresh error $e_{p,j}$
+per party and column of each control. The string length in
+Section~\ref{sec:transfer} is now $H_o=Dk$ bits. All transfers
+in both directions proceed in parallel.
+
+\begin{enumerate}
+\item Each party generates and sends its own private descriptions.
+Party 0 also sends $\sigma$. Each draws its final shares and errors.
+For each bit it owns, party $p$ samples all independent uniform
+$a_j\in\mathbb Z_q^n$ and sends $w_j=a_j+\beta g_{a,j}$ along with
+a fresh pair of chooser matrices for choice $\beta$.
+\item Party $\bar p$ acts as transfer sender. The two strings encode
+in column order, for $d_0=0,1$, the $D$ residues
+\[
+ m_j(d_0)=-(w_j-d_0g_{a,j})^\top s_{\bar p}+e_{\bar p,j}\pmod q .
+\]
+Use the same $e_{\bar p,j}$ for the two alternatives at $j$.
+All ciphertext coins are independent.
+\item The owner decodes the selected string and sends the bottoms
+\[
+ b_{*,j}=m_j(\beta)-a_j^\top s_p+e_{p,j}+\beta g_{b,j}\pmod q .
+\]
+The public arrays are now complete.
+\item Set $S_{0i}=(s_{0i},0,0)$ and $S_{1i}=(s_{1i},1,0)$.
+Party 1 evaluates the public batch, draws the $U_i$ and computes
+the $T_i$ of Section~\ref{sec:olemask}. It sends
+$J_i=T_i-S_{1i}$. Party 0 sets $A_i=J_i-S_{0i}$.
+\end{enumerate}
+
+The selected string decodes on every tape. Substituting
+$w_j-\beta g_{a,j}=a_j$ gives exactly \eqref{eq:finalarray}, and
+$S_{0i}+S_{1i}=S_i$ gives exactly the prescribed shift. All messages
+have fixed lengths and all setup coins can be drawn in advance.
+The stored keys therefore have the dealer law, including the recorded
+errors and raw trials.
+
+\subsection{Simulating either setup view}\label{sec:olesim}
+
+To prove \eqref{eq:sim}, first sample the full dealer data and then
+generate independent transfer coins for a consistent transcript.
+Exact decoding justifies this change of sampling order. The tops,
+bottoms and last messages are determined by the dealer data, even
+in a hybrid where a substituted matrix need no longer decode. The
+reductions may know both keys. The final simulator uses only $K_p$.
+
+\paragraph{Local generation.}
+The exposed key contains the local seeds and private secret sequences.
+For each private input or control column, subtract the known shift,
+read the uniform top and recover the error by taking the centered
+phase. Its support is strictly inside $(-q/2,q/2)$. For a final
+control the key already contains the local errors. The owner recovers
+each $a_j=w_j-\beta g_{a,j}$. Party 1 has the raw trials. It computes
+$J_i$ locally, while party 0 recovers $J_i=A_i+S_{0i}$. The shared
+pad seed is a local draw for party 0 alone.
+
+For every recovered or stored error outside transfer, reproduce its
+$4n$-bit tape word by sampling uniformly in the corresponding
+nonempty integer interval of the cumulative distribution function
+(CDF). Given the values, the original words have independent uniform
+conditional laws there, even jointly with both keys, since they were
+used only through the sampled errors. For an interval of length
+$v>1$, draw $\lceil\log v\rceil$ bits at most $n$ times, taking the
+first offset below $v$ and offset zero on exhaustion. For $v=1$
+use zero directly. This costs at most $R_{e,p}2^{-n}$ in TV, where,
+for $d_0^*=1$ and $d_1^*=r$ private descriptions,
+\[
+ R_{e,p}=d_p^*(a+\ell_*\nu D)+2r\nu D .
+\]
+The first term counts private input and control columns. The second
+counts the local errors in every final array.
+
+\paragraph{As chooser.}
+For each owned bit the selected plaintext can be recovered from
+the key, residue by residue, by
+\[
+ m_j(\beta)=b_{*,j}+a_j^\top s_p-e_{p,j}-\beta g_{b,j}\pmod q .
+\]
+Generate the entire chooser tape honestly, including both matrices,
+and honestly encrypt the selected string. Draw the unchosen
+ciphertexts uniformly and independently. Conditional on dealer
+data, both original messages were fixed before any transfer coins.
+By Section~\ref{sec:transfer} the change costs at most
+$H_o2^{-n-1}$ per transfer even jointly with both keys, the chooser
+tape and the chosen ciphertexts. There are $r\nu$ such transfers.
+
+\paragraph{As transfer sender.}
+Replace the selected matrix in each incoming pair by uniform at
+cost $\delta_{m_o}$ per pair. A reduction knowing the dealer data
+can place a challenge in the selected position and compute both
+replies with the exposed sender's honest tape. It needs no chooser
+secret. In the resulting view the simulator draws two independent
+uniform matrices, forms both messages from the public tops and its
+local share and errors, and encrypts them with fresh coins. It reads
+the later bottoms and recovers the last message from the key.
+It needs no other party's choice. There are again $r\nu$ pairs.
+
+Include all unused local coins and recompute the intermediate
+states deterministically. This proves \eqref{eq:sim} with cost at most
+\[
+ \kappa_p=R_{e,p}2^{-n}+r\nu H_o2^{-n-1}+r\nu\delta_{m_o}.
+\]
+In either completion game first apply \eqref{eq:sim} with both
+expansions attached. Append the simulator to the corresponding
+exposed-key comparison, then reverse \eqref{eq:sim} with an
+independent completion. The full-view bounds for parties 0 and 1
+are respectively
+\[
+ r(2\theta+2\zeta+\xi)+\epsilon_*^r+2\kappa_0,\qquad
+ 2(r\theta+\zeta)+\xi+2\kappa_1 .
+\]
+
+\subsection{Two OLEs give Beaver triples}\label{sec:beaver}
+
+Use two independent OLE setups in parallel with the same party
+ordering. Name their outputs as follows.
+\[
+ \begin{array}{c|cc}
+ &\text{Party 0}&\text{Party 1}\\\hline
+ \text{First}&(a_0,u_0)&(b_1,u_1)\\
+ \text{Second}&(b_0,v_0)&(a_1,v_1)
+ \end{array}
+ \qquad c_p=a_p\odot b_p+u_p+v_p .
+\]
+Return $(a_p,b_p,c_p)$. On every tape the two cross terms satisfy
+$u_0+u_1=a_0\odot b_1$ and $v_0+v_1=b_0\odot a_1$. Together with
+the two local terms they give the required product over any $R$.
+
+For either exposed key or view, apply \eqref{eq:olegames} twice,
+replacing the opposite operand in each execution in turn and
+using the other independent execution as auxiliary data. The two
+fresh operand shares are independent and the opposite product
+share is forced by the identity. The two simulators of
+\eqref{eq:sim} compose by the same two independent hybrids. In the
+joint game, after the two ideal replacements, the four operand
+shares are independent uniforms. Given them, $u_0,v_0$ are independent
+uniform vectors, so $c_0$ is uniform and $c_1$ is forced. Each
+advantage is at most twice the corresponding OLE bound. This
+conversion doubles lengths and work and preserves the round count.
+
+\subsection{OLE lengths, work and blocking}\label{sec:olecost}
+
+Exclude the common parameters $n,N,P$. Let $C$ count the public
+array bits in one OLE, $K$ the sum of key lengths and
+$C_{\mathrm{setup}}$ all transmitted bits. A private description
+has $a$ columns and $\ell_*\nu$ controls. There are $2r\nu$ final
+controls and equally many string transfers. Using $H_o=Dk$ gives
+\begin{equation}\label{eq:olelengths}
+\begin{aligned}
+ C&=(r+1)(aD+\ell_*\nu D^2)+2r\nu D^2,\\
+ K&=2C+(r+3)a+3rD'+(r+1)(\ell_*+1)\nu\\
+   &\qquad{}+2r\nu+4r\nu Dc,\\
+ C_{\mathrm{setup}}&=C+a+2r\nu(2m_oD+2H_oD)+rD'.
+\end{aligned}
+\end{equation}
+The seed count includes two copies of $\sigma$. The term $3rD'$
+counts $A,T,U$. The remaining key terms count the private secret
+sequences, both final shares and both parties' errors. Rounds one
+and three send the $C$ public bits, with an additional pad seed
+and chooser matrices in round one. Round two sends both encrypted
+strings per transfer. Round four sends one $D'$-bit vector per
+summand.
+
+Here $a=O(n^2k)$, $\ell_*=O(nk^3)$, $\nu,D,D',m_o=O(nk)$,
+$c=O(k)$ and $r=O(k^2)$. A private description costs $O(n^4k^6)$
+bits and the transfers cost $O(rn^3k^4)$ bits. Thus both lengths
+in \eqref{eq:olelengths} are $O(n^4k^8)$. For polynomial batches
+$N\ge n^5$ and polynomial $b$,
+\[
+ \frac{K+C_{\mathrm{setup}}}{N\log P}
+ \le\frac{K+C_{\mathrm{setup}}}{N}
+ =O((\log n)^8/n)=o(1).
+\]
+Every table uses at most $2\nu\cdot 8(2\nu+1)$ selections of
+polynomial cost. In addition to the private circuits there are
+$rM$ product gates and at most $rM$ phase tests in setup.
+Horner evaluation applies the binary weights with intermediate
+reduction modulo $P$. Sampling, transfers, evaluation and expansion
+therefore cost $N\,\mathrm{poly}(n,b,k)$ bit operations, which is
+$N\,\mathrm{poly}(n,\log P)$ for polynomial batches.
+
+Alternatively, set the modulus once at capacity $M_0=n^5$ and use
+$\lceil N/M_0\rceil$ independent full blocks in parallel for $N\ge M_0$.
+Use new seeds in every block, including the left and pad seeds.
+Truncate only the final output suffix. Independent block hybrids
+and projection preserve all games, including setup simulation,
+and the identities remain pointwise. As $\lceil N/M_0\rceil<2N/M_0$,
+the work and sublinear length conclusions persist. This also applies
+to parallel pairs of blocks for triples.
+
 \begin{proof}[Conclusion of the proof of Theorem~\ref{thm:main}]
-Sections~\ref{sec:prg} and~\ref{sec:eval} establish all three generator
-properties under Assumption~\ref{ass:lwe}. Lemma~\ref{lem:lift} gives
-the relation for every tape. Lemma~\ref{lem:product} and the hybrids of
-Section~\ref{sec:privacy} establish the dealer games. Exact transfer
-preserves the dealer law, and Section~\ref{sec:views} extends both
-games to the entire exposed view. The length and work estimates in
-Sections~\ref{sec:cost} and~\ref{sec:blocks} give the stated regimes.
+The generator and table calculations in Sections~\ref{sec:prg}
+and~\ref{sec:eval} establish both interfaces from
+Assumption~\ref{ass:lwe}. Lemmas~\ref{lem:lift} and~\ref{lem:product}
+give VOLE correctness and scalar privacy. The product phase gives the exact OLE outputs in
+\eqref{eq:oleout}. The marked mass \eqref{eq:mark} yields the
+left-key bound \eqref{eq:leftloss}.
+Sections~\ref{sec:privacy} and~\ref{sec:oledealer} prove all dealer
+comparisons. The distributed setups preserve the key laws exactly
+and extend the games to full views. The triple identity and its
+two independent hybrids finish the security claims. The costs
+follow from Sections~\ref{sec:cost}, \ref{sec:blocks} and
+\ref{sec:olecost}.
 \end{proof}
 
 \section{Obstructions and sharpness of local rounding}\label{sec:sharp}
@@ -948,7 +1574,7 @@ uniform additive shares. Even after guarding the cuts, an integer
 label can wrap. We first quantify the effect of unknown noise and
 then isolate the role of the lowest cell.
 
-The notation in the next three subsections is local. In the scalar
+We use local notation for the next three subsections. In the scalar
 experiment $p\ge2$ may be composite and $B$ is a \emph{cell width}.
 Here $E$ denotes random noise.
 In Section~\ref{sec:masks}, $L$ is the width and $B$ the \emph{number
@@ -1023,24 +1649,33 @@ the exact optimum for that law.
 
 \subsection{Joint decoding of a codeword}\label{sec:vector}
 
-The next calculation allows arbitrary codes, different moduli, and
-nonlinear local maps looking at all coordinates. Put
-$G=\prod_{i=1}^m\mathbb Z_{q_i}$. Let $Z$ have any law on a finite set,
-$C(Z)\in G$ be any fixed encoding, $E$ have law $\mu$ on $G$, and $X$ be
-uniform in $G$, all sources independent. The parties receive $X$ and
-$Y=C(Z)+E-X$. Their goal is $f(X)+g(Y)=h(Z)$ in an abelian group.
-Their auxiliary tapes may be correlated with each other but are
-independent of the inputs. Denote the failure probability by $\delta$.
-For each unit direction $e_i$ define the noise overlap
+Let $G=\prod_{i=1}^m\mathbb Z_{q_i}$. Fix an encoding $C$ of a
+finite message set into $G$ and a target function $h$ into an abelian
+group. For a message law $\pi_Z$ and a noise law $\mu$ on $G$, let
+the parties receive $X$ and $Y=C(Z)+E-X$. Their local answers
+are $f_{T_f}(X)$ and $g_{T_g}(Y)$. Write $T=(T_f,T_g)$ for the
+pair of tapes, with arbitrary joint law $\rho$. For the unit
+direction $e_i$ put
 \[
  \eta_i=\sum_{a\in G}\min\{\mu(a),\mu(a+e_i)\}.
 \]
 
 \begin{proposition}[Translation bound]\label{prop:vector}
-For any coupling $(Z,Z')$ of the message law with itself, independent
-of the other sources, let $t=C(Z')-C(Z)$ and take $|t_i|_{q_i}$ to be
-the shortest circular integer distance to zero. If $\eta_i>0$ for all
-directions used, then
+Assume the tape pair $T$ is jointly independent of $(Z,X,E)$.
+More precisely, the experiment and its comparison with any
+coupling $\gamma$ of $\pi_Z$ with itself use the product laws
+\[
+\begin{aligned}
+ \mathcal L(Z,X,E,T)&=\pi_Z\otimes U_G\otimes\mu\otimes\rho,\\
+ \mathcal L((Z,Z'),X,E,T)&=\gamma\otimes U_G\otimes\mu\otimes\rho,
+\end{aligned}
+\]
+where $U_G$ is uniform on $G$. Thus $(Z,Z')$ is independent of
+$(X,E,T_f,T_g)$, and the tapes may be correlated with
+each other. Set $\delta=\Pr[f_{T_f}(X)+g_{T_g}(Y)\ne h(Z)]$
+and $t=C(Z')-C(Z)$. Write $|t_i|_{q_i}$ for the shortest circular
+integer distance to zero. If $\eta_i>0$ for every direction used
+with positive probability, then
 \begin{equation}\label{eq:vector}
  \Pr[h(Z')\ne h(Z)]
  \ \le\ 2\delta\left(1+\mathbb E\sum_{i:t_i\ne0}
@@ -1049,24 +1684,48 @@ directions used, then
 \end{proposition}
 
 \begin{proof}
-Fix the tapes and let $\delta$ temporarily denote the conditional
-failure probability. Compare two inputs with the same $Z$ and
-the same second share, changing $(X,E)$ from $(X,a)$ to
-$(X+e_i,a+e_i)$. If both answers are correct then $f(X)=f(X+e_i)$.
-Weight this comparison by $\min(\mu(a),\mu(a+e_i))$ and sum over $a$.
-On each side the weighted failure is at most $\delta$ by translation
-invariance of the uniform share. This yields
+As in \eqref{eq:mark}, keep the actual probability mass in each
+comparison. Write $D(z,x,a,T)$ for the indicator of failure at
+message $z$, share $x$, noise $a$ and tapes $T$. For fixed $z,x,a,T$,
+changing $(x,a)$ to $(x+e_i,a+e_i)$ leaves the second input unchanged.
+If both local sums are correct, the first answers agree. Consequently
 \[
- \eta_i\Pr_X[f(X)\ne f(X+e_i)]\le2\delta .
+ \mathbf 1\{f_{T_f}(x)\ne f_{T_f}(x+e_i)\}
+ \le D(z,x,a,T)+D(z,x+e_i,a+e_i,T).
 \]
-Walk from $X$ to $X+t$ by shortest coordinate steps. Each intermediate
-point is uniform conditional on $Z,Z'$ and the same bound applies to
-a negative step by translation. Compare the original input to
-$(Z',X+t,E)$, whose second share is unchanged and whose marginal law is
-correct. A change in $h$ requires a failure at an endpoint or a change
-in $f$ somewhere along the walk. The union bound gives \eqref{eq:vector}. Averaging
-over the tapes preserves it.
+Multiply by the unnormalized overlap
+$w_i(a)=\min\{\mu(a),\mu(a+e_i)\}$, sum over $a$ and integrate over
+$\pi_Z\otimes U_G\otimes\rho$. The first term costs at most
+$\delta$ since $w_i(a)\le\mu(a)$. In the second use
+$w_i(a)\le\mu(a+e_i)$ and translate both $x$ and $a$. This term
+also costs at most $\delta$ by the product law. Thus
+\[
+ \eta_i\Pr_{X,T}[f_{T_f}(X)\ne f_{T_f}(X+e_i)]\le2\delta .
+\]
+No conditional noise distribution has been substituted.
+
+Given $(Z,Z')$, choose a shortest coordinate walk from $0$ to $t$
+using only the pair. Translate the whole walk by $X$, keeping the
+same tapes. At each vertex the translated point and tapes have
+law $U_G\otimes\rho$ conditional on the pair. Thus every step in
+direction $\pm e_i$ costs at most $2\delta/\eta_i$ by the preceding
+estimate and translation invariance. The endpoints $(Z,X,E,T)$
+and $(Z',X+t,E,T)$ each have the original marginal law, since
+$X+t$ is uniform even given $(Z,Z',E,T)$. Their second shares are
+identical. A change in $h$ requires a failure at an endpoint or
+a change in the first answer along the walk. The union bound and
+averaging over $\gamma$ give \eqref{eq:vector}.
 \end{proof}
+
+\paragraph{Why independence of the visible pair is insufficient.}
+Take independent fair bits $Z,X,E$, let $C=h$ be the identity on
+$\mathbb Z_2$, and set $Y=Z+E-X$. Give the second party $T_g=E$
+and keep $T_f$ constant. The map $(Z,X,E)\mapsto(X,Y,T_g)$ is
+bijective, so the tape pair is independent of $(X,Y)$.
+Yet $f(X)=X$ and $g_{T_g}(Y)=Y-T_g$ always sum to $Z$.
+With $Z'=1-Z$ we have $\eta_1=1$ and $\delta=0$, which would
+give $1\le0$ under the weaker hypothesis. This example violates
+precisely the required independence from the generating sources.
 
 If $h(Z)$ is uniform on a nontrivial finite group, independent
 $Z,Z'$ give a left side of at least $1/2$. If $m,q_i$
@@ -1094,11 +1753,53 @@ Reed--Solomon parity check can detect errors without annihilating them.
 This observation gives no such conclusion for a restricted error
 subspace or a party given a syndrome and a correction procedure.
 
+\subsection{A binary target with two possible errors}\label{sec:binarybound}
+
+Take $q=BL$ with $B\ge2$, $L\ge1$. For a uniform $a\in\mathbb Z_q$
+consider the local equation $f(a)-g(a-Lm-e)=m$ in $R$.
+Let $\delta_{me}$ be its conditional failure probability for
+$m,e\in\{0,1\}$. Comparing the two zero-message cases at the same
+$a$ gives $\Pr[g(a)\ne g(a-1)]\le\delta_{00}+\delta_{01}$.
+By uniform translation, the probability of different values at
+$a$ and $a-L$ is at most $L(\delta_{00}+\delta_{01})$. Success
+at both $(0,0)$ and $(1,0)$ requires those values to differ by 1.
+Hence
+\[
+ 1\le(L+1)\delta_{00}+L\delta_{01}+\delta_{10}.
+\]
+Some conditional error is at least $1/(2L+2)$. Averaging over
+the same source-independent tape pair preserves the inequality.
+There is no complexity restriction on the local maps.
+
+\subsection{The maximal safe set for the fixed label rule}\label{sec:maxsafe}
+
+Use the half-up $R_B$ of Section~\ref{sec:round}, with even $L$
+and integer $0\le E<L/2$. Exactly
+\[
+ (B-1)(L-2E)
+\]
+phases $z\bmod q$ satisfy
+$R_B(z)-R_B(z-Lm-e)=m$ in the integers simultaneously for
+$m\in\{0,1\}$ and every $|e|\le E$. To see this, write
+$z=hL+w\bmod q$ with $-L/2\le w<L/2$. Label zero fails at
+$(m,e)=(1,0)$. For any positive label, the zero-bit cases require
+the interval $[w-E,w+E]$ to stay in the half-open cell, since such
+a displacement crosses at most one cut. Equivalently
+\[
+ -L/2+E\le w\le L/2-1-E .
+\]
+These inequalities also suffice for the one-bit case, with the
+center decreased by one and the label still canonical. They allow
+$L-2E$ integers per positive label. The strict guard discards one
+additional offset per positive label to give symmetric open
+margins. This count is specific to the fixed rounding rule.
+
 \subsection{How the guard changes the hypotheses}\label{sec:hypotheses}
 
 Return to the parameters $P,B,L,E$ of Section~\ref{sec:params}.
-A full-residue encoding
-would require cell width roughly $q/P$. Even a constant positive
+Even noiselessly, using a distinct phase per residue requires at
+least $P$ phases. A full-residue layout with equally spaced centers
+would have cell width $q/P$. Even a constant positive
 safety margin entails $q=\Omega(P)$ in such a layout. Taking $P$ near
 $2^n$ is therefore incompatible with keeping that layout and a
 polynomial modulus. This is a restriction of the encoding.
@@ -1166,6 +1867,56 @@ $|G|=(B-1)(L-2E-1)$ and $|I|=(B-2)(L-3E-1)$. The common weight
 exceeds $63/64$. This is a test of phase geometry and mask laws,
 independent of whether the generator ever produces these columns.
 
+\subsection{What one shared shift reveals}\label{sec:singleshift}
+
+One split $S=S_0+S_1$ suffices for the reconstruction step.
+Given $J=T-S_1$, party 0 sets $A=J-S_0$. But knowing $S_0$ and
+checking the guard on a candidate $T$ does not give the simulator
+$S_1$. Drawing $A$ uniformly ignores the guard. Adding more shares
+of the same $S$ leaves the same shifted law after recombination.
+
+For example, consider a single column, zero error and a mask
+uniform on the strictly good set. The shifted label is uniform on
+$1,\ldots,B-1$ for a zero bit and on $0,\ldots,B-2$ for a one bit.
+The TV distance is $1/(B-1)$. Under the one-trial fallback rule,
+the fallback alone has mass at least $1/B$ because the initial
+label is uniform. It yields shifted label zero for a one bit,
+an outcome impossible for a zero bit. These inverse-polynomial
+quantities preclude a negligible-loss argument based on density
+alone. Independent right summands allow \eqref{eq:mark} to hide
+one contribution while keeping the other shifts real.
+
+The weight in \eqref{eq:mark} can vary with the public columns.
+For $B=4,L=8,E=1$ take $\mathcal T=\mathbb Z_{32}^2$ in a toy
+example. One column $(0,1)$ admits $2(8-4-1)=6$ inner phases.
+Repeating the column with $S=(3,0)$ gives hit probability $3/16$.
+Pairing it instead with $(1,1)$ gives independent phases by
+the bijection $(a,b)\mapsto(b,a+b)$, hence probability $9/256$
+for either $S=(9,0)$ or $S=(7,0)$. The latter two shifts have
+opposite errors on the second column. For independent trials on
+the three lists the exact no-mark mass is
+\[
+ (1-3/16)(1-9/256)^2=793117/1048576 .
+\]
+These small examples test the identity outside the density regime
+of \eqref{eq:modulus}.
+
+\subsection{Scalar decompositions on unrestricted inputs}
+
+Suppose that for \emph{all} $x,y\in R^N$ we had an identity
+\[
+ x\odot y=A(x)+B(y)+\sum_{i=1}^m d_i(y)F_i(x)
+\]
+with scalar-valued $d_i$ and arbitrary vector-valued $A,B,F_i$.
+Subtract the equality at $x=0$ from that at $x=\mathbf 1$.
+The difference expresses $y$ as a fixed function of the tuple
+$(d_1(y),\ldots,d_m(y))$. Therefore $P^m\ge P^N$ and $m\ge N$,
+even with zero divisors. Equality is attained by $d_i(y)=y_i$,
+$F_i(x)=x_i e_i$ with standard basis vectors $e_i$, and zero
+local terms. The bound concerns this scalar decomposition on
+unrestricted inputs. Our PCG uses short-seed operands and couples
+their bits in a joint encrypted gate.
+
 \section{Related work}\label{sec:related}
 
 A PCG expands a prescribed batch. A pseudorandom correlation function
@@ -1176,17 +1927,66 @@ in Table~\ref{tab:related}. All cryptographic components used in the
 proof of Theorem~\ref{thm:main} were derived from the same plain
 decisional LWE assumption.
 
+\subsection{Correlation generators and their ingredients}
+
+The compression of VOLE by local expansion of correlated seeds
+goes back to Boyle, Couteau, Gilboa and Ishai~\cite{bcgi18}.
 Boyle, Couteau, Gilboa, Ishai, Kohl and Scholl~\cite{bcgiks19}
-developed the security framework for PCGs and gave silent OT extension
-from a variant of binary LPN and correlation-robust hashing. Their
-subsequent PCGs from Ring-LPN~\cite{bcgiks20} use a structured noise
-assumption. Here the binary generator, encrypted evaluation and
-parallel string transfers all use unstructured LWE rows.
+developed a general PCG framework and gave silent OT extension
+from a variant of binary LPN and correlation-robust hashing.
+Their later work~\cite{bcgiks20} uses Ring-LPN. Silver, by
+Couteau, Rindal and Raghuraman~\cite{silver}, proposed silent VOLE
+and OT using structured LDPC codes. The revised ePrint cautions
+against using the proposed codes. These constructions are historical
+precedents for local expansion.
+
+There is also a generic route from homomorphic secret sharing (HSS).
+Theorem~23 of ePrint 2019/448~\cite{bcgiks19} asks for HSS for
+functions composed with a pseudorandom generator, with pseudorandom
+output shares. Its parameters depend on the overhead of this HSS.
+The discussion in ePrint 2020/1417~\cite{vdlpn} describes LWE
+feasibility through function secret sharing (FSS) and analyzes a
+large-modulus Ring-LWE instantiation separately from the
+variable-density LPN VOLE-PCF of Theorem~6.5. In the related
+HSS and pseudorandom function (PRF) instantiation for three-party permutation correlations,
+Couteau et al.~\cite[p.~4]{linear} use a superpolynomial
+modulus-to-noise ratio on the LWE route. For the present bounds we
+give an explicit circuit, count the encrypted refresh layers and
+prove the necessary hiding properties. The role of the guard and
+the two mask arguments is to reconcile exact additive reconstruction
+with the exposed views. Section~\ref{sec:eval} describes the
+antecedents of the refresh operations.
+
+\subsection{OLE and triples over rings and fields}
+
+Lin, Xing and Yao~\cite[Fig.~10 and Thm.~5]{lxy} give a VOLE
+extension over Galois rings of characteristic $2^k$ in their work
+on zero knowledge over $\mathbb Z_{2^k}$. Their theorem uses an LPN
+assumption with static leakage in a single-point VOLE hybrid.
+Cascudo and Liu~\cite{cl} study subring VOLE over Galois rings.
+Li, Xing, Yao and Yuan treat OLE over finite fields~\cite{lxyyfield}
+and separately over prime-power residue rings and general Galois
+rings~\cite{li1223}. In ePrint 2025/1223, Theorem~1.1 describes
+the Ring-LPN or quasi-abelian syndrome decoding (QA-SD) routes.
+Theorems~5.1 and~5.4 give the QA-SD statements with FSS for sums
+of point functions. The paper also gives applications to
+multiplication triples, including authenticated triples.
+Li et al.~\cite{walsh} use QA-SD and the Walsh--Hadamard transform
+for large prime fields.
+
+Multiplication triples originate in Beaver's circuit
+randomization~\cite{beaver}. Recent PCGs include those of Dong
+and Chen~\cite{dong} for Beaver and authenticated triples over
+odd prime fields under a stationary regular Walsh assumption, and
+Bombar et al.~\cite{matrix} for matrix triples over fields under
+variants of QA-SD. Our use of two OLEs for the cross terms is
+elementary. The question here is how to generate the OLEs on every
+integer residue ring with polynomial-modulus plain LWE, exact
+reconstruction and both completion games at the stated costs.
 
 \subsection{Exactness and choice of inputs}
 
-Perfect correctness has precedents in homomorphic secret sharing
-(HSS)~\cite{ack} and in the core chosen-input protocol of
+Perfect correctness has precedents in HSS~\cite{ack} and in the core chosen-input protocol of
 LogVOLE~\cite{logvole}. Arbitrary output moduli occur in
 Dutta et al.~\cite{dkrs}.
 
@@ -1202,8 +2002,7 @@ coordinate and sublinear key and setup lengths in the stated regime.
 \subsection{Direct replication and the role of the ring}
 
 In the direct replication calculation associated with Roy~\cite{roy}
-and Ishai, Krawczyk and Rabin~\cite{ikr}, pseudorandom function (PRF)
-outputs $r_a$ are indexed by $a\in\mathbb Z_P$. The sender's sums
+and Ishai, Krawczyk and Rabin~\cite{ikr}, PRF outputs $r_a$ are indexed by $a\in\mathbb Z_P$. The sender's sums
 $u,w$ satisfy
 \[
  u=\sum_a r_a,\qquad w=-\sum_a a r_a,\qquad
@@ -1272,11 +2071,13 @@ cancellation. Puncturing compresses the keys.
 small primes treated there already allow exponentially large products.\\
 \addlinespace[.75em]
 Couteau and Migliaro~\cite{cm}\newline
-Thm.~4, Cor.~2, Remark~3
+ePrint 2026/3597, Thm.~4, Cor.~2, Remark~3
 & Their black-box random-oracle bound gives $\Omega(\lvert F\rvert)$
 queries per field evaluation under the stated sample, query and
-correctness conditions. The PCG bound concerns total expansion queries
-below a batch threshold.
+correctness conditions. For at least $N_0$ outputs under their
+hypotheses, the PCG statement lower-bounds total expansion queries
+by $\Omega(\lvert F\rvert)$. The threshold depends in part on
+setup queries and setup randomness.
 & They study the optimality of Roy's approach. Here the evaluator
 operates directly on the algebra of plain LWE ciphertexts.\\
 \addlinespace[.75em]
@@ -1303,10 +2104,11 @@ handles exhaustion, and the product intersection gives scalar privacy
 in the standard model.\\
 \addlinespace[.75em]
 Abram, Roy and Scholl~\cite{ars}\newline
-Thm.~6, Cor.~1
+ePrint 2024/814, Thm.~6 and Cor.~1
 & The plain-LWE route to half-chosen VOLE over integer moduli uses a
-superpolynomial modulus-to-noise ratio. The proof of Thm.~6 gives
-correctness with overwhelming probability.
+superpolynomial modulus-to-noise ratio. The full version's
+bilinear HSS theorem gives overwhelming correctness. Cor.~1
+gives the half-chosen consequence in both versions.
 & Their vector can be supplied as input. Here the vector is
 pseudorandom and the equation holds on every tape.\\
 \addlinespace[.75em]
@@ -1331,7 +2133,7 @@ completion games. Here reconstruction uses ordinary addition in
 $\mathbb Z_P$.\\
 \addlinespace[.75em]
 Zyskind~\cite{zyskind}\newline
-Main protocol, \S3
+Thms.~3.1, 7.1
 & Simultaneous chosen inputs use a reusable reference string, a growing
 Ring-LWE modulus and negligible error. The near-linear bounds in the
 abstract assume polynomially bounded length and output modulus.
@@ -1360,14 +2162,14 @@ Here we use plain decisional LWE for a prescribed finite batch.\\
 \clearpage
 \section{Finite checks and scaling}\label{sec:finite}
 
-Table~\ref{tab:checks} summarizes the deterministic checks.
+Table~\ref{tab:checks} summarizes the VOLE checks.
 All computations use fixed tapes, integers and rational probabilities.
 The command \mbox{\texttt{python3 -I -B -W error verify.py}} reproduces
 the measurements as JSON using only the Python standard library.
 
 \begin{table}[htbp]
 \centering\small
-\caption{Scope of the finite checks.}\label{tab:checks}
+\caption{Finite checks for VOLE.}\label{tab:checks}
 \begin{tabularx}{\linewidth}{@{}A{.226\linewidth}Y@{}}
 \toprule
 Claim & Finite calculation \\
@@ -1420,13 +2222,15 @@ for the mixed-modulus code of Section~\ref{sec:vector}.\\
 \end{tabularx}
 \end{table}
 
-\subsection{Encrypted test instances}\label{sec:examples}
+\subsection{Encrypted VOLE test instances}\label{sec:examples}
 
 All three rings in Table~\ref{tab:runs} use $q=2^{68}$, $B=2^{25}$,
 $L=2^{43}$ and $E=110976$. Their lengths fall in the same single-step
 range. The tests therefore use one full encrypted stretch and take
 the indicated prefixes for the separate protocol runs. Each prefix
-is longer than the seed.
+is longer than the seed. The longest ends at bit 816, at the end
+of the matrix and response blocks. The separate full-stretch
+check also exercises the hash seed and hash output.
 
 \begin{table}[htbp]
 \centering\small
@@ -1463,7 +2267,7 @@ shares that wrap modulo $P$. A $b$-bit scalar draw cannot fail for
 $P=2^b$. The selected tapes exercise these cases deliberately. Their
 frequencies have no statistical interpretation.
 
-\subsection{Asymptotic bounds at selected parameters}\label{sec:scaling}
+\subsection{VOLE bounds at selected parameters}\label{sec:scaling}
 
 For $n=2^s$, $P=2^n$ and $N=n^5$, Table~\ref{tab:scaling} uses the
 \emph{least} $k$ in \eqref{eq:modulus}. Substituting the depth bound
@@ -1503,11 +2307,99 @@ program also computes the cases $b=1$ and $b=n^3$ and checks the
 block-count inequalities. The limiting behavior follows from
 Sections~\ref{sec:cost} and~\ref{sec:blocks}.
 
-The computations cover one encrypted stretch and a separate plaintext
-doubler tree. They do not simulate an expanding encrypted tree at
-cryptographic sizes or establish pseudorandomness. The security and
-asymptotic claims rest on the analytic proofs. The deterministic test
-generator is unsuitable for deployment.
+\subsection{Random OLE and triple fixtures}\label{sec:olechecks}
+
+Across 56 small guard settings the program checks 93,720 integer
+differences, 70,304 inner shifts and the maximal count of
+Section~\ref{sec:maxsafe}. It tests 8,448 pairs of local Boolean
+maps against the binary bound. In each of the three 1,024-point
+mask spaces of Section~\ref{sec:singleshift},
+it counts the marked and unmarked preimages separately. The first
+mark masses and no-mark mass sum to one exactly. Sampling checks
+include all words at $n=2,3$, all nonzero five-bit differences
+against a three-output Toeplitz family and all residue counts for
+$2\le P\le65$.
+
+Two large-ring fixtures each use three encrypted private stretches
+at $n=2$, $r=2$, $k=70$, $\omega=25$, $L=2^{45}$ and $E=470400$.
+Each stretch expands 771 bits to 887 at depth 232 with 380,240
+NAND calls. All outputs are checked against arithmetic. Each
+fixture uses 560 string transfers in both directions combined.
+The two largest observed absolute product phase errors, one per
+fixture, are 66 and 136. Each OLE would require 8,645,616,215
+uncompressed key bits and 7,830,059,861 setup bits by
+\eqref{eq:olelengths}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{OLE prefixes and bit products per right summand. Each
+fixture reuses its evaluated stretch and controls across these tests.}\label{tab:oleruns}
+\begin{tabular*}{.8\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+$P$ & $N$ & $N'=Nb'$ & $M=N(b')^2$ \\
+\midrule
+$2^{127}-1$ & 6 & 774 & 99,846 \\
+$2^{128}$ & 6 & 780 & 101,400 \\
+$10^{30}$ & 8 & 816 & 83,232 \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+For each row of Table~\ref{tab:oleruns}, three pairs of mask
+schedules exercise a late first mark, an outer label, all masks
+falling back and fresh trials. The tests check
+\eqref{eq:finalarray}, recovery of the chooser's string, the
+mask message, 3,413,736 integer bit products, 120 OLE coordinates
+and 60 triple coordinates, including 15 fallbacks. Two additional
+seed-prefix fixtures at $k=56,\omega=18$ use one private copy
+layer. The pairs $(P,N)$ are $(2,112),(3,63),(4,63),(6,40)$.
+These add 896 transfers, 16,096 integer bit products, 556 OLE
+coordinates, 278 triple coordinates and 12 fallbacks.
+
+The private OLE stretches use zero errors and input tops with
+coordinates in $\{0,q/2\}$. The active low-bit controls use
+a half-circle top mask at the penultimate gadget column. The
+remaining bit rotations vanish. For shifts $l_h$ the evaluator
+can restrict the table to the coset of $l_0$ modulo
+$\gcd(Q,l_1,\ldots,l_v)$, where $v$ is the number of old secret
+bits. This set is closed under every update. Identical public
+pairs can be evaluated once. Both final arrays use full-range tops
+and both error contributions. Twelve further tests use full table
+orbits for copy, NAND and AND, with sparse controls and extremal
+old errors. Separate checks use final errors $\pm E$. The transfer
+tapes repeat selectors at positions four apart for bit-plane
+evaluation. The protocol itself uses fresh independent coins per
+ciphertext.
+
+For comparison with Table~\ref{tab:scaling}, use the private depth
+bound and twice \eqref{eq:olelengths} for triples. At $N=n^5$,
+$b=n$, the logarithmic ceilings for key and setup upper bounds
+divided by $Nb$ are $(43,42)$, $(9,8)$ and $(-47,-48)$ at
+$s=7,32,64$, respectively. These are upper bounds for the specified
+circuits. The short runs illustrate correctness only.
+
+\subsection{Independent regression checks and limits}
+
+The shared sampler is checked against embedded CDF endpoints for
+$n=2,3,4,5$, computed separately by clearing the Taylor denominators
+with $(2n^2)^s s!$ for $s=16n^2$ and using integer Horner evaluation.
+The checks cover both ends of every nonempty interval, including
+the case of an empty first interval. A separate reference implementation uses
+packed integer arithmetic, carryless multiplication for the hash,
+the fixed CDF tables and depth-first traversal. Its output is
+compared byte for byte with the layered generator and against
+fixed SHA-256 digests. The eight streams cover seed prefixes,
+single stretches and trees, including lengths 1,920 and 7,800.
+The verifier also enumerates all eight outcomes of the
+counterexample following Proposition~\ref{prop:vector}. It checks
+the translation inequality on 256 mixtures of tape pairs independent
+of the sources.
+
+These tests use selected tapes. They do not evaluate a growing
+encrypted tree at cryptographic sizes or establish computational
+indistinguishability. Security, all-tape correctness and limiting
+rates rest on the proofs. The deterministic fixture generator is
+unsuitable for deployment.
 
 \clearpage
 \begin{thebibliography}{99}
@@ -1532,12 +2424,33 @@ Succinct homomorphic secret sharing.
 pp.~301--330.
 \href{https://eprint.iacr.org/2024/814}{IACR ePrint~2024/814}.
 
+\bibitem{ap}
+Jacob Alperin-Sheriff and Chris Peikert.
+Faster bootstrapping with polynomial error.
+\href{https://eprint.iacr.org/2014/094}{IACR ePrint~2014/094}.
+
 \bibitem{ack}
 Thomas Attema, Pedro Capit\~{a}o and Lisa Kohl.
 On homomorphic secret sharing from polynomial-modulus LWE.
 \href{https://doi.org/10.1007/978-3-031-31371-4_1}{\emph{PKC 2023}},
 pp.~3--32.
 \href{https://eprint.iacr.org/2023/382}{IACR ePrint~2023/382}.
+
+\bibitem{beaver}
+Donald Beaver.
+Efficient multiparty protocols using circuit randomization.
+\emph{CRYPTO '91}, LNCS 576, pp.~420--432.
+
+\bibitem{matrix}
+Maxime Bombar, Geoffroy Couteau, Nikolas Melissaris and Anuja Modi.
+Pseudorandom correlation generators for matrix triples.
+\href{https://eprint.iacr.org/2026/2298}{IACR ePrint~2026/2298}.
+
+\bibitem{bcgi18}
+Elette Boyle, Geoffroy Couteau, Niv Gilboa and Yuval Ishai.
+Compressing vector OLE.
+\emph{ACM CCS 2018}, pp.~896--912.
+\href{https://eprint.iacr.org/2019/273}{IACR ePrint~2019/273}.
 
 \bibitem{bcgiks19}
 Elette Boyle, Geoffroy Couteau, Niv Gilboa, Yuval Ishai, Lisa Kohl and
@@ -1554,15 +2467,57 @@ Efficient pseudorandom correlation generators from Ring-LPN.
 \href{https://doi.org/10.1007/978-3-030-56880-1_14}{\emph{CRYPTO 2020}},
 pp.~387--416.
 
+\bibitem{vdlpn}
+Elette Boyle, Geoffroy Couteau, Niv Gilboa, Yuval Ishai, Lisa Kohl and
+Peter Scholl.
+Correlated pseudorandom functions from variable-density LPN.
+\href{https://eprint.iacr.org/2020/1417}{IACR ePrint~2020/1417}.
+
+\bibitem{cl}
+Ignacio Cascudo and Xiang Liu.
+Subring VOLE over Galois rings with applications to ZK over
+$\mathbb Z_{p^k}$.
+\href{https://eprint.iacr.org/2026/1864}{IACR ePrint~2026/1864}.
+
+\bibitem{linear}
+Geoffroy Couteau, Alexander Koch, Nikolas Melissaris, Peter Scholl,
+Sacha Servan-Schreiber and Xiaxi Ye.
+On compressing linearly shared correlations.
+\href{https://eprint.iacr.org/2026/255}{IACR ePrint~2026/255}.
+
 \bibitem{cm}
 Geoffroy Couteau and Francesco Migliaro.
 On pseudorandom correlation functions for vector-OLE from random oracles.
 \href{https://eprint.iacr.org/2026/3597}{IACR ePrint~2026/3597}.
 
+\bibitem{silver}
+Geoffroy Couteau, Peter Rindal and Srinivasan Raghuraman.
+Silver: Silent VOLE and oblivious transfer from hardness of decoding
+structured LDPC codes.
+\emph{CRYPTO 2021}, pp.~502--534.
+\href{https://eprint.iacr.org/2021/1150}{IACR ePrint~2021/1150}.
+
+\bibitem{dong}
+Minglang Dong and Yu Chen.
+Pseudorandom correlation generators for Beaver triples from paired
+Walsh coordinates.
+\href{https://eprint.iacr.org/2026/3646}{IACR ePrint~2026/3646}.
+
+\bibitem{dm}
+L\'eo Ducas and Daniele Micciancio.
+FHEW: Bootstrapping homomorphic encryption in less than a second.
+\href{https://eprint.iacr.org/2014/816}{IACR ePrint~2014/816}.
+
 \bibitem{dkrs}
 Archisman Dutta, Lisa Kohl, Lawrence Roy and Peter Scholl.
 New pseudorandom correlation functions and exponent VRFs from DCR.
 \href{https://eprint.iacr.org/2026/2030}{IACR ePrint~2026/2030}.
+
+\bibitem{gsw}
+Craig Gentry, Amit Sahai and Brent Waters.
+Homomorphic encryption from learning with errors:
+Conceptually-simpler, asymptotically-faster, attribute-based.
+\href{https://eprint.iacr.org/2013/340}{IACR ePrint~2013/340}.
 
 \bibitem{ikr}
 Yuval Ishai, Hugo Krawczyk and Tal Rabin.
@@ -1571,6 +2526,31 @@ cryptography.
 \href{https://doi.org/10.4230/LIPIcs.ITC.2026.7}{\emph{ITC 2026}},
 LIPIcs 385, pp.~7:1--7:22.
 \href{https://eprint.iacr.org/2026/1355}{IACR ePrint~2026/1355}.
+
+\bibitem{walsh}
+Zhe Li, Hongqing Liu, Chaoping Xing, Yizhou Yao and Chen Yuan.
+Faster pseudorandom correlation generators via Walsh--Hadamard transform.
+\href{https://eprint.iacr.org/2026/196}{IACR ePrint~2026/196}.
+
+\bibitem{lxyyfield}
+Zhe Li, Chaoping Xing, Yizhou Yao and Chen Yuan.
+Efficient pseudorandom correlation generators for any finite field.
+\emph{EUROCRYPT 2025}, pp.~145--175.
+\href{https://eprint.iacr.org/2025/169}{IACR ePrint~2025/169}.
+
+\bibitem{li1223}
+Zhe Li, Chaoping Xing, Yizhou Yao and Chen Yuan.
+Efficient pseudorandom correlation generators over
+$\mathbb Z/p^k\mathbb Z$.
+\emph{CRYPTO 2025}, pp.~207--240.
+\href{https://eprint.iacr.org/2025/1223}{IACR ePrint~2025/1223}.
+
+\bibitem{lxy}
+Fuchun Lin, Chaoping Xing and Yizhou Yao.
+More efficient zero-knowledge protocols over $\mathbb Z_{2^k}$ via
+Galois rings.
+\emph{CRYPTO 2024}, pp.~424--457.
+\href{https://eprint.iacr.org/2023/150}{IACR ePrint~2023/150}.
 
 \bibitem{liu}
 Liqiang Liu and Tianren Liu.
@@ -1601,11 +2581,10 @@ fields and rings.
 Guy Zyskind.
 Simultaneous chosen-input VOLE and outer products from Ring-LWE.
 \href{https://hexagonmath.org/2612.05777v1}{Hexagon 2612.05777v1} (2026).
-\href{https://github.com/guyz/papers/tree/main/2026/mpc/ring-vole}{Main protocol, \S3}.
 
 \end{thebibliography}
 
-\section*{Disclosure}
-Qian Peng, Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+\section*{AI Disclosure}
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 \end{document}

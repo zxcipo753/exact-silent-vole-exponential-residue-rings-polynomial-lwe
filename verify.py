@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Deterministic finite checks.
+"""Finite checks for silent VOLE, random OLE and Beaver triples.
 
 Python 3.9 standard library, integer and rational arithmetic throughout.
-The fixed testing RNG is for reproducibility. This is not cryptographic code.
+The fixed testing RNG is for reproducibility. Never use it in a protocol.
 """
 
 import itertools
@@ -12,7 +12,8 @@ from bisect import bisect_right
 from collections import Counter
 from fractions import Fraction as F
 from functools import lru_cache
-from math import prod
+from hashlib import sha256
+from math import gcd, prod
 from operator import getitem
 from typing import NamedTuple
 
@@ -38,6 +39,9 @@ def dist(x, q):
 
 def rnd(z, q, p):
     return ((2 * p * z + q) // (2 * q)) % p
+
+
+# VOLE geometry, distribution laws, generator and protocol.
 
 
 def check_carries():
@@ -275,10 +279,11 @@ def cdf(n):
         weights.append(1 / acc)
     assert weights == weights[::-1]
     endpoints = []
+    total = sum(weights)
     cumul = F(0)
     for w in weights:
         cumul += w
-        endpoints.append(int((1 << (4 * n)) * cumul / sum(weights)))
+        endpoints.append(int((1 << (4 * n)) * cumul / total))
     assert endpoints[-1] == 1 << (4 * n) and endpoints == sorted(endpoints)
     return tuple(endpoints)
 
@@ -999,10 +1004,8 @@ def check_scaling():
     return table
 
 
-def main():
-    if not __debug__:
-        raise RuntimeError("Run with assertions enabled.")
-    results = {
+def verify_vole():
+    return {
         "rounding": check_carries(),
         "vector_bound": check_vector_bound(),
         "guard": check_geometry(),
@@ -1013,10 +1016,1008 @@ def main():
         "extreme_phase_P_and_delta_counts": extremal_checks(random.Random(93)),
         "scaling_P_2n_N_n5": check_scaling(),
         "end_to_end": end_to_end(),
-        "status": "PASS_FINITE_CHECKS",
-        "scope": "Deterministic finite examples on specified coins. Security, asymptotics and novelty are not tested."
     }
-    print(json.dumps(results, indent=2, sort_keys=True))
+
+
+# Random OLE and triples use a different error budget and stretch.
+# List-based bit words support signed inputs and in-place circuit assembly.
+
+
+def clog(x):
+    return (x - 1).bit_length()
+
+
+def list_bits(x, length):
+    return [(x >> j) & 1 for j in range(length)]
+
+
+def pack(v, k=1):
+    value = 0
+    for x in reversed(v):
+        assert 0 <= x < 1 << k
+        value = (value << k) + x
+    return value
+
+
+def add(x, y, q):
+    assert len(x) == len(y)
+    return tuple((a + b) % q for a, b in zip(x, y))
+
+
+def sub(x, y, q):
+    assert len(x) == len(y)
+    return tuple((a - b) % q for a, b in zip(x, y))
+
+
+def centered(z, q):
+    return (z + q // 2) % q - q // 2
+
+
+class OLEParams:
+    def __init__(self, n, N, b):
+        self.n, self.N, self.b = n, N, b
+        self.t, self.r = b + n, 1 + clog(n) ** 2
+        self.M = N * self.t ** 2
+        self.w = clog(256 * self.M)
+        self.B = 1 << self.w
+        self.c = clog(2 * n * n + 1)
+        k = max(4 * self.c + 8, self.w + 4)
+        while True:
+            self.D, self.nu = (n + 1) * k, n * k
+            self.mo = self.D + 2 * n
+            self.E = 4 * self.nu * self.D * n * n
+            self.q = 1 << k
+            if self.q > max(32 * self.E, 128 * self.M * self.B * (4 * self.E + 1),
+                            8 * self.mo * n * n):
+                break
+            k += 1
+        self.k, self.L = k, self.q // self.B
+        self.m = 2 * n
+        self.R = 4 * n * self.m
+        self.f = self.R - self.m * self.c - 4 * n
+        self.a = (self.m * n + n) * k + 2 * self.R + self.f - 1
+        self.g = n * (k - 2 * self.c - 4)
+        assert self.f > 0 and 2 * self.g >= n * k
+        T = N * self.t
+        self.height = clog(ceil_div(T, self.a))
+        self.it = ceil_div(self.a, self.g)
+        J = 0 if T <= self.a else (1 if T <= self.a + self.g else self.height * self.it)
+        self.depth_bound = 1 + 64 * k * k * J
+        assert F(2 * self.M, self.B) + F(self.M * (4 * self.E + 1), self.L) < F(1, 64)
+
+    def cost(self, depth):
+        n, k, r, D, nu, a = self.n, self.k, self.r, self.D, self.nu, self.a
+        H, Dp = D * k, (n + 2) * k
+        desc = (r + 1) * (a * D + depth * nu * D ** 2) + 2 * r * nu * D ** 2
+        comm = desc + a + 2 * r * nu * (2 * self.mo * D + 2 * H * D) + r * Dp
+        keys = (2 * desc + (r + 3) * a + 3 * r * Dp + (r + 1) * (depth + 1) * nu
+                + 2 * r * nu + 4 * r * nu * D * self.c)
+        return keys, comm
+
+
+def sample_err(p, rng):
+    return error(p.n, rng.getrandbits(4 * p.n))
+
+
+def step(p, seed):
+    # Direct arithmetic specification, independent of the NAND implementation.
+    assert len(seed) == p.a
+    n, k, m = p.n, p.k, p.m
+    stop = (m + 1) * n * k
+    words = [pack(seed[i:i+k]) for i in range(0, stop, k)]
+    s, z, h = words[-n:], seed[stop:stop+p.R], seed[stop+p.R:]
+    out = seed[:m*n*k]
+    for i in range(m):
+        noise = error(n, pack(z[i*4*n:(i+1)*4*n]))
+        out += list_bits((noise - dot(words[i*n:(i+1)*n], s)) % p.q, k)
+    out += h
+    out += [sum(z[j] * h[p.R-1+i-j] for j in range(p.R)) % 2 for i in range(p.f)]
+    assert len(out) == p.a + p.g
+    return out
+
+
+def expand_bits(p, seed):
+    T = p.N * p.t
+    if T <= p.a:
+        return seed[:T]
+    if T <= p.a + p.g:
+        return step(p, seed)[:T]
+    level = [seed]
+    for _ in range(p.height):
+        new = []
+        for state in level:
+            saved = []
+            for _ in range(p.it):
+                row = step(p, state)
+                saved.extend(row[p.a:])
+                state = row[:p.a]
+            new.extend((state, saved[:p.a]))
+        level = new
+    return [b for state in level for b in state][:T]
+
+
+def residues(p, P, u):
+    return tuple(pack(u[j*p.t:(j+1)*p.t]) % P for j in range(p.N))
+
+
+def fresh(p, s, a, e, z=0):
+    return tuple(a) + ((z + e - dot(a, s)) % p.q,)
+
+
+def phase(p, s, x):
+    return (dot(s, x[:-1]) + x[-1]) % p.q
+
+
+def gadget(p, j):
+    return tuple((1 << (j % p.k)) if i == j // p.k else 0 for i in range(p.n + 1))
+
+
+def select(p, x, y, matrix):
+    # matrix(j) returns an actual public gadget column. No control-bit input.
+    h = pack(sub(y, x, p.q), p.k)
+    z = list(x)
+    while h:
+        index = (h & -h).bit_length() - 1
+        h &= h - 1
+        for j, a in enumerate(matrix(index)):
+            z[j] += a
+    return tuple(a % p.q for a in z)
+
+
+def ole_refresh(p, old, count, matrices, gate):
+    # old is the concatenation of all top coordinates, then one combined bottom.
+    # count is the number of secret bits, not the number of active rotations.
+    q = p.q
+    Q = 8 * (count + 1)
+    assert (len(old) - 1) * p.k == count
+
+    def shift(z):
+        return ((2 * Q * (z % q) + q) // (2 * q)) % Q
+
+    # Only a multiple of Q/2 can occur on the structured, half-circle tapes.
+    active = []
+    stride = Q
+    for i, a in enumerate(old[:-1]):
+        j = 0
+        while a:
+            ell = shift(a)
+            if ell:
+                active.append((i * p.k + j, ell))
+                stride = gcd(stride, ell)
+            a = (a << 1) % q
+            j += 1
+    base = shift(old[-1])
+    size = Q // stride
+    table = []
+    for i in range(size):
+        j = ((8 * ((base + i * stride) % Q) + Q) // (2 * Q)) % 4
+        flag = {'nand': j in (0, 1), 'copy': j in (1, 2), 'and': j == 2}[gate]
+        table.append((0,) * p.n + (int(flag) * (p.L if gate == 'and' else q // 4),))
+    for t, rotation in active:
+        m = matrices(t)
+        d = rotation // stride
+        # Memoizing equal public pairs is useful for dense-orbit test tapes.
+        memo = {}
+        new = []
+        for i, x in enumerate(table):
+            pair = (x, table[(i + d) % size])
+            if pair not in memo:
+                memo[pair] = select(p, *pair, m)
+            new.append(memo[pair])
+        table = new
+    return table[0]
+
+
+class Personal:
+    """One full encrypted step on a supported structured tape, using real gates."""
+    def __init__(self, p, rng):
+        self.p = p
+        self.rng = rng
+        self.secrets = [tuple(rng.randrange(p.q) for _ in range(p.n))]
+        self.layers = []
+        self.cache = {}
+        self.up = {}
+        self.cnt = Counter()
+        self.nands = {}
+
+    def enc(self, b):
+        p = self.p
+        top = tuple(self.rng.randrange(2) * (p.q // 2) for _ in range(p.n))
+        return (0, fresh(p, self.secrets[0], top, 0, b * (p.q // 4)))
+
+    def controls(self, level):
+        p = self.p
+        if level == len(self.layers):
+            old = self.secrets[level]
+            s = tuple(self.rng.randrange(p.q) for _ in range(p.n))
+            self.secrets.append(s)
+            # Higher shifts are identically zero, so their unused zero rows
+            # can have all-zero top masks. All personal errors are zero here.
+            rows = [tuple((int(i == j) << (p.D - 2)) for j in range(p.n)) for i in range(p.n)]
+
+            @lru_cache(None)
+            def public(t):
+                i, h = divmod(t, p.k)
+                assert h == 0
+                ctrl = old[i] & 1
+
+                @lru_cache(None)
+                def col(j):
+                    a = tuple(((word >> j) & 1) * (p.q // 2) for word in rows[i])
+                    x = fresh(p, s, a, 0)
+                    return add(x, gadget(p, j), p.q) if ctrl else x
+                return col
+            self.layers.append(public)
+        return self.layers[level]
+
+    def transition(self, lev, old, kind):
+        key = (lev, old, kind)
+        if key not in self.cache:
+            p = self.p
+            result = ole_refresh(p, old, p.nu, self.controls(lev), kind)
+            # The two secret lookups here are independent assertions.
+            a = phase(p, self.secrets[lev], old)
+            assert a % (p.q // 4) == 0
+            u = a // (p.q // 4)
+            assert u <= (2 if kind == 'nand' else 1)
+            target = int(u < 2) if kind == 'nand' else u
+            assert phase(p, self.secrets[lev + 1], result) == target * (p.q // 4)
+            assert all(x in (0, p.q // 2) for x in result[:-1])
+            self.cache[key] = (lev + 1, result)
+        return self.cache[key]
+
+    def pad(self, v, level):
+        if v[0] == level:
+            return v
+        key = (v, level)
+        if key in self.up:
+            return self.up[key]
+        while v[0] < level:
+            v = self.transition(*v, 'copy')
+        self.up[key] = v
+        return v
+
+    def nand(self, x, y):
+        self.cnt['nand'] += 1
+        key = (x, y)
+        if key not in self.nands:
+            level = max(x[0], y[0])
+            X, Y = self.pad(x, level)[1], self.pad(y, level)[1]
+            self.nands[key] = self.transition(level, add(X, Y, self.p.q), 'nand')
+        return self.nands[key]
+
+    def encrypted_step(self, seed):
+        p, nand = self.p, self.nand
+        n, m, k = p.n, p.m, p.k
+        w = [self.enc(x) for x in seed]
+        if p.N * p.t <= p.a:
+            cols = [self.pad(x, 1)[1] for x in w]
+            s = self.secrets[1]
+            assert [phase(p, s, v) for v in cols] == [b * (p.q // 4) for b in seed]
+            return 1, s, cols, 0, len(self.cache)
+        assert p.N * p.t <= p.a + p.g
+        zero = (0, (0,) * (n + 1))
+        one = (0, (0,) * n + (p.q // 4,))
+        stop = (m + 1) * n * k
+        words = [w[i:i+k] for i in range(0, stop, k)]
+        secret, z, h = words[-n:], w[stop:stop+p.R], w[stop+p.R:]
+
+        def inv(x):
+            return nand(x, x)
+
+        def both(x, y):
+            return inv(nand(x, y))
+
+        def either(x, y):
+            return nand(inv(x), inv(y))
+
+        def xor(x, y):
+            t = nand(x, y)
+            return nand(nand(t, x), nand(t, y))
+
+        def fold(op, xs):
+            if not xs:
+                return zero
+            while len(xs) > 1:
+                xs = [op(a, b) for a, b in zip(xs[::2], xs[1::2])] + (xs[-1:] if len(xs) % 2 else [])
+            return xs[0]
+
+        def sample(zs):
+            previous = zero
+            flags = []
+            for end in cdf(n):
+                lo = zero
+                if end == 1 << len(zs):
+                    lo = one
+                else:
+                    for a, b in zip(zs, list_bits(end, len(zs))):
+                        lo = either(inv(a), lo) if b else both(inv(a), lo)
+                flags.append(both(lo, inv(previous)))
+                previous = lo
+            return [fold(either, [f for i, f in enumerate(flags) if ((i - n*n) >> j) & 1])
+                    for j in range(k)]
+
+        def fa(a, b, c):
+            t = nand(a, b)
+            d = nand(nand(a, t), nand(b, t))
+            v = nand(d, c)
+            return nand(nand(d, v), nand(c, v)), nand(t, v)
+
+        def sum_words(rows):
+            # Carry-save reduction, followed by one ripple addition.
+            while len(rows) >= 3:
+                end = len(rows) // 3 * 3
+                nxt = rows[end:]
+                for i in range(0, end, 3):
+                    a, b = zip(*(fa(*v) for v in zip(*rows[i:i+3])))
+                    nxt.extend([list(a), [zero] + list(b[:-1])])
+                rows = nxt
+            out, carry = [], zero
+            for a, b in zip(*rows):
+                bit, carry = fa(a, b, carry)
+                out.append(bit)
+            return out
+
+        out = w[:m*n*k]
+        for i in range(m):
+            rows = [sample(z[4*n*i:4*n*(i+1)]), [one if b else zero for b in list_bits(-n, k)]]
+            for r in range(n):
+                for j, a in enumerate(secret[r]):
+                    rows.append([zero] * j + [nand(a, b) for b in words[i*n+r][:k-j]])
+            out += sum_words(rows)
+        out += h
+        for i in range(p.f):
+            out.append(fold(xor, [both(a, h[p.R-1+i-j]) for j, a in enumerate(z)]))
+        depth = max(v[0] for v in out) + 1
+        cols = [self.pad(v, depth)[1] for v in out]
+        s = self.secrets[-1]
+        assert depth == len(self.layers) <= p.depth_bound
+        assert [phase(p, s, v) for v in cols] == [b * (p.q // 4) for b in step(p, seed)]
+        return depth, s, cols, self.cnt['nand'], len(self.cache)
+
+
+@lru_cache(None)
+def stripes(H):
+    # Four interleaved sets of bit positions in one string.
+    return tuple(sum(1 << j for j in range(i, H, 4)) for i in range(4))
+
+
+def ole_transfer(p, rng, choice, strings, cnt):
+    """Both matrix messages and all bit ciphertexts, packed in bit planes."""
+    n, q, D, H = p.n, p.q, p.D, p.k * p.D
+    s = tuple(rng.randrange(q) for _ in range(n))
+    tapes = stripes(H)
+    allbits = (1 << H) - 1
+    assert sum(tapes) == allbits
+    result = None
+    for branch, string in enumerate(strings):
+        if branch == choice:
+            M = [fresh(p, s, [rng.randrange(q) for _ in range(n)], sample_err(p, rng))
+                 for _ in range(p.mo)]
+        else:
+            M = [tuple(rng.randrange(q) for _ in range(n + 1)) for _ in range(p.mo)]
+        cnt['matrix_bits'] += len(M) * D
+        planes = [0] * D
+        # A particular tape repeats its selectors at positions 4 apart.
+        for group in tapes:
+            r = rng.getrandbits(p.mo)
+            v = pack([sum(x for i, x in enumerate(col) if (r >> i) & 1) % q
+                      for col in zip(*M)], p.k)
+            for j in range(D):
+                if (v >> j) & 1:
+                    planes[j] |= group
+        planes[-1] ^= pack(string, p.k)
+        cnt['response_bits'] += len(planes) * H
+        if branch != choice:
+            continue
+        # Lower D-1 planes are constant within a stripe. Split by the
+        # transmitted high plane and decrypt each distinct received column.
+        decoded = 0
+        for group in tapes:
+            loc = (group & -group).bit_length() - 1
+            lower = pack([(word >> loc) & 1 for word in planes[:-1]])
+            for high, positions in enumerate((group & ~planes[-1], group & planes[-1])):
+                if positions:
+                    ct = lower | (high << (D - 1))
+                    y = tuple((ct >> (p.k * i)) % q for i in range(n + 1))
+                    a = phase(p, s, y)
+                    mu = ((a + q // 4) // (q // 2)) % 2
+                    assert abs(centered(a - mu * (q // 2), q)) <= p.mo * n * n
+                    if mu:
+                        decoded |= positions
+        result = [(decoded >> (p.k * j)) % q for j in range(D)]
+        assert result == string
+    cnt['transfers'] += 1
+    cnt['choice_ones'] += choice
+    return result
+
+
+def joint_controls(p, rng, left, right, cnt):
+    q, n, k = p.q, p.n, p.k
+    shares = [tuple(rng.randrange(q) for _ in range(n)) for _ in range(2)]
+    s = add(*shares, q)
+    public = []
+    for owner, old in enumerate((left, right)):
+        for beta in list_bits(pack(old, k), p.nu):
+            ctrl, other = shares[owner], shares[1-owner]
+            tops, priv, e, ep, g = [], [], [], [], []
+            payload = [[], []]
+            for j in range(p.D):
+                v = gadget(p, j)
+                a = tuple(rng.randrange(q) for _ in range(n))
+                w = add(a, v[:-1], q) if beta else a
+                tops.append(w)
+                priv.append(a)
+                g.append(v)
+                e.append(sample_err(p, rng))
+                ep.append(sample_err(p, rng))
+                for bit in (0, 1):
+                    z = sub(w, v[:-1], q) if bit else w
+                    payload[bit].append((ep[-1] - dot(z, other)) % q)
+            recovered = ole_transfer(p, rng, beta, payload, cnt)
+            matrix = []
+            for j, (a, v, w) in enumerate(zip(priv, g, tops)):
+                b = (recovered[j] - dot(a, ctrl) + e[j] + beta * v[-1]) % q
+                col = w + (b,)
+                # Exact dealer law, and the chooser simulator's reconstruction.
+                ref = fresh(p, s, a, e[j] + ep[j])
+                assert col == (add(ref, v, q) if beta else ref)
+                assert (b + dot(a, ctrl) - e[j] - beta * v[-1]) % q == recovered[j]
+                assert (sub(w, v[:-1], q) if beta else w) == a
+                matrix.append(col)
+            cnt['control_bits'] += len(matrix) * p.D
+            public.append(matrix)
+    return shares, public
+
+
+def good(z, B, L, E, inner=False):
+    return (abs(z % L - L // 2) > (2 if inner else 1) * E
+            and 1 <= bucket(z, B, L) <= B - 1 - int(inner))
+
+
+def ole_guard(p, mask, columns, inner=False):
+    return all(good(dot(mask, y), p.B, p.L, p.E, inner) for y in columns)
+
+
+def choose_mask(p, raw, cols):
+    return raw if ole_guard(p, raw, cols) else (0,) * (p.n + 1) + (p.L,)
+
+
+def public_product(p, left, right, mats):
+    col = left[:-1] + right[:-1] + ((left[-1] + right[-1]) % p.q,)
+    return ole_refresh(p, col, 2 * p.nu, lambda t: mats[t].__getitem__, 'and') + (1,)
+
+
+def labels(p, M, table):
+    return {pair: bucket(dot(M, y), p.B, p.L) for pair, y in table.items()}
+
+
+def evaluate(p, P, lab, left, right):
+    # Horner evaluation, separately on one party's own label table.
+    out = []
+    for j in range(p.N):
+        block = slice(j*p.t, (j+1)*p.t)
+        value = 0
+        for x in reversed(left[block]):
+            row = 0
+            for y in reversed(right[block]):
+                row = 2 * row + lab[x, y]
+            value = 2 * value + row
+        out.append(value % P)
+    return tuple(out)
+
+
+def fixture(p, rng):
+    cnt = Counter()
+    seeds = [list_bits(rng.getrandbits(p.a), p.a) for _ in range(p.r + 1)]
+    padseed = list_bits(rng.getrandbits(p.a), p.a)
+    personal = []
+    for seed in seeds:
+        depth, s, cols, ng, nc = Personal(p, rng).encrypted_step(seed)
+        cnt['nand'] += ng
+        cnt['distinct_transitions'] += nc
+        cnt['personal_bits'] += len(seed) * p.D + depth * p.nu * p.D ** 2
+        if personal:
+            assert depth == personal[0][0]
+        personal.append((depth, s, cols))
+    _, sl, left = personal[0]
+    lanes = []
+    for i, (_, sr, right) in enumerate(personal[1:]):
+        (s0, s1), mats = joint_controls(p, rng, sl, sr, cnt)
+        S = add(s0 + (0, 0), s1 + (1, 0), p.q)
+        # Evaluate every distinct pair, both locally. The second traversal
+        # uses a fresh table, in the reverse order.
+        pairs = list(itertools.product(sorted(set(left)), sorted(set(right))))
+        table = {pair: public_product(p, *pair, mats) for pair in pairs}
+        assert table == {pair: public_product(p, *pair, mats) for pair in reversed(pairs)}
+        check = {}
+        for (x, y), c in table.items():
+            u = phase(p, sl, x) // (p.q // 4)
+            v = phase(p, sr, y) // (p.q // 4)
+            diff = centered(dot(S, c) - u * v * p.L, p.q)
+            assert abs(diff) <= p.E
+            cnt['peak_error'] = max(cnt['peak_error'], abs(diff))
+            check[x, y] = u * v
+        assert len(set(table.values())) > 2
+        cnt['evaluated_pairs'] += len(pairs)
+        cnt['distinct_columns_by_lane'] += len(set(table.values()))
+        lanes.append((right, s0, s1, table, check))
+    assert 0 < cnt['choice_ones'] < cnt['transfers'] == 2 * p.r * p.nu
+    assert cnt['matrix_bits'] == cnt['transfers'] * 2 * p.mo * p.D
+    assert cnt['response_bits'] == cnt['transfers'] * 2 * p.D ** 2 * p.k
+    return seeds, padseed, left, lanes, cnt, depth
+
+
+def run_ole(p, P, data, rng, mode):
+    seeds, padseed, left, lanes, count, depth = data
+    count = count.copy()
+    inputs = [residues(p, P, expand_bits(p, s)) for s in seeds]
+    x = inputs[0]
+    y = tuple(sum(a) % P for a in zip(*inputs[1:]))
+    pi = residues(p, P, expand_bits(p, padseed))
+    z0, z1 = sub((0,) * p.N, pi, P), pi
+    for i, (right, s0, s1, table, check) in enumerate(lanes):
+        S = add(s0 + (0, 0), s1 + (1, 0), p.q)
+        # The guard depends only on pairs occurring at a common coordinate.
+        seen = set()
+        for j in range(p.N):
+            block = slice(j*p.t, (j+1)*p.t)
+            seen.update(itertools.product(set(left[block]), set(right[block])))
+        assert seen <= set(table)
+        if p.N * p.t > p.a:
+            assert seen == set(table)
+        cols = {table[v] for v in seen}
+        if mode == 'all fallback' or (mode == 'late' and i == 0):
+            raw = (0,) * len(S)
+        elif mode == 'boundary' and i == 0:
+            raw = (0,) * (len(S) - 1) + (p.L,)
+        else:
+            raw = tuple(rng.randrange(p.q) for _ in S)
+            assert ole_guard(p, sub(raw, S, p.q), cols, True)
+        T = choose_mask(p, raw, cols)
+        count['fallbacks'] += int(raw != T)
+        assert ole_guard(p, T, cols)
+        J = sub(T, s1 + (1, 0), p.q)
+        A = sub(J, s0 + (0, 0), p.q)
+        assert A == sub(T, S, p.q) and J == add(A, s0 + (0, 0), p.q)
+        flag = ole_guard(p, sub(raw, S, p.q), cols, True)
+        assert flag == (raw == T and ole_guard(p, A, cols, True))
+        count['inner'] += int(flag)
+        lt, la = labels(p, T, table), labels(p, A, table)
+        for pair in seen:
+            assert lt[pair] - la[pair] == check[pair]
+        # Verify against independently expanded clear bits on every occurrence.
+        xb = expand_bits(p, seeds[0])
+        yb = expand_bits(p, seeds[i+1])
+        for j in range(p.N):
+            block = slice(j*p.t, (j+1)*p.t)
+            for u, c in zip(xb[block], left[block]):
+                for v, d in zip(yb[block], right[block]):
+                    assert lt[c, d] - la[c, d] == u * v
+        count['integer_bits'] += p.M
+        z0 = sub(z0, evaluate(p, P, la, left, right), P)
+        z1 = add(z1, evaluate(p, P, lt, left, right), P)
+    assert add(z0, z1, P) == tuple(a * b % P for a, b in zip(x, y))
+    cost = p.cost(depth)
+    assert sum(count[k] for k in ('personal_bits', 'control_bits', 'matrix_bits', 'response_bits')) + p.a + p.r * (p.n + 2) * p.k == cost[1]
+    keylengths = []
+    for side, m in enumerate((1, p.r)):
+        keylengths.append(count['personal_bits'] + count['control_bits'] + (m+1)*p.a
+                          + m*(depth+1)*p.nu + p.r*p.nu + 2*p.r*p.nu*p.D*p.c
+                          + (1+side)*p.r*(p.n+2)*p.k)
+    assert sum(keylengths) == cost[0]
+    return (x, z0), (y, z1), count
+
+
+def triples(P, u, v):
+    (a0, u0), (b1, u1), _ = u
+    (b0, v0), (a1, v1), _ = v
+    c0 = add(tuple(a*b % P for a, b in zip(a0, b0)), add(u0, v0, P), P)
+    c1 = add(tuple(a*b % P for a, b in zip(a1, b1)), add(u1, v1, P), P)
+    assert add(c0, c1, P) == tuple(a*b % P for a, b in zip(add(a0, a1, P), add(b0, b1, P)))
+
+
+def guard_audit():
+    counts = Counter()
+    for B, L, E in itertools.product((4, 6, 8, 16), (8, 16, 32, 64), (0, 1, 2, 3)):
+        if 4 * E >= L:
+            continue
+        q = B * L
+        exact = 0
+        for u in range(q):
+            always = True
+            for bit, e in itertools.product((0, 1), range(-E, E+1)):
+                s = bit * L + e
+                diff = bucket(u, B, L) - bucket((u-s) % q, B, L)
+                always &= diff == bit
+                if good(u, B, L, E):
+                    assert diff == bit
+                    counts['integer'] += 1
+                if good(u, B, L, E, True):
+                    assert good((u+s) % q, B, L, E)
+                    counts['inner_shift'] += 1
+            exact += always
+        assert exact == (B - 1) * (L - 2 * E)
+        assert sum(good(u, B, L, E) for u in range(q)) == (B-1) * (L-2*E-1)
+        assert bucket(0, B, L) - bucket(-L, B, L) == 1-B
+        counts['settings'] += 1
+    # Two different public column families give different acceptance masses.
+    B, L, E = 4, 8, 1
+    q = B * L
+    space = list(itertools.product(range(q), repeat=2))
+    weights = []
+    for ys, S in [([(0, 1), (0, 1)], (3, 0)), ([(0, 1), (1, 1)], (9, 0)),
+                  ([(0, 1), (1, 1)], (7, 0))]:
+        def ok(u, inner=False):
+            return all(good(dot(u, y), B, L, E, inner) for y in ys)
+        law = Counter()
+        unmarked = Counter()
+        for raw in space:
+            v = sub(raw, S, q)
+            t = raw if ok(raw) else (0, L)
+            a = sub(t, S, q)
+            for y in ys:
+                assert bucket(dot(t, y), B, L) - bucket(dot(a, y), B, L) == bucket(dot(S, y), B, L)
+            if ok(v, True):
+                assert a == v
+                law[a] += 1
+            else:
+                unmarked[a] += 1
+        assert law == Counter(a for a in space if ok(a, True))
+        assert sum(unmarked.values()) + len(law) == len(space)
+        weights.append(F(len(law), len(space)))
+    assert weights[0] != weights[1] == weights[2]
+    # The marked experiment samples a candidate on the ENTIRE space.
+    total = F()
+    for i, hit in enumerate(weights):
+        before = F(1)
+        for other in weights[:i]:
+            before *= (1-other)
+        total += before * hit
+    none = F(1)
+    for hit in weights:
+        none *= (1-hit)
+    assert total + none == 1
+    assert weights == [F(3, 16), F(9, 256), F(9, 256)] and none == F(793117, 1048576)
+    # Binary adjacent-noise bound for arbitrary Boolean
+    # functions. The counts below are q times the conditional probabilities.
+    for B, L in ((2, 2), (2, 3), (3, 2)):
+        q = B * L
+        for f, g in itertools.product(itertools.product((0, 1), repeat=q), repeat=2):
+            d00 = sum(a != b for a, b in zip(f, g))
+            d01 = sum(f[j] != g[j-1] for j in range(q))
+            d10 = sum(f[j] == g[j-L] for j in range(q))
+            assert (L+1)*d00 + L*d01 + d10 >= q
+            counts['local_map_pairs'] += 1
+    B, L, E = 8, 16, 1
+    for fallback in (False, True):
+        support = [a for a in range(B*L) if good(a, B, L, E)]
+        if fallback:
+            support += [L] * (B*L - len(support))
+        laws = [Counter(bucket(a-u*L, B, L) for a in support) for u in (0, 1)]
+        distance = F(sum(abs(laws[0][h]-laws[1][h]) for h in range(B)), 2*len(support))
+        if fallback:
+            assert laws[0][0] == 0 and laws[1][0] >= L
+        else:
+            assert distance == F(1, B-1)
+    return dict(counts, subprobabilities=list(map(str, weights)), no_mark=str(none))
+
+
+def sampling_audit():
+    for n in (2, 3):
+        ends = cdf(n)
+        law = Counter(error(n, w) for w in range(1 << (4 * n)))
+        for i, high in enumerate(ends):
+            low = ends[i-1] if i else 0
+            assert law[i-n*n] == high - low
+            if high > low:
+                assert error(n, low) == error(n, high-1) == i-n*n
+        assert 0 in law
+    for d in range(1, 1 << 5):
+        law = Counter()
+        for h in range(1 << 7):
+            w = list_bits(h, 7)
+            law[pack([sum(w[4+i-j] * ((d >> j) & 1) for j in range(5)) % 2
+                      for i in range(3)])] += 1
+        assert set(law.values()) == {16} and len(law) == 8
+    for P in range(2, 66):
+        n = 3
+        m = 1 << (clog(P) + n)
+        law = Counter(z % P for z in range(m))
+        assert sum(abs(F(v, m)-F(1, P)) for v in law.values()) / 2 <= F(1, 1 << n)
+    tv1, tv2 = 0, 0
+    for v in itertools.product(range(4), repeat=4):
+        masses = Counter(dot(v, a) % 4 for a in itertools.product(range(2), repeat=4))
+        tv1 += sum(abs(masses[t]-4) for t in range(4))
+        tv2 += sum(abs(masses[t]*masses[u]-16) for t, u in itertools.product(range(4), repeat=2))
+    t1, t2 = F(tv1, 2*256*16), F(tv2, 2*256*256)
+    assert t1 == F(113, 1024) and t2 == F(671, 4096) <= 2*t1
+    p = OLEParams(2, 60, 128)
+    seed = list_bits(random.Random(5).getrandbits(p.a), p.a)
+    tree = expand_bits(p, seed)
+    assert len(tree) == p.N * p.t and p.height >= 3
+    assert tree[:p.a] != seed and len(set(tree)) == 2
+    return dict(tree_length=len(tree), tree_height=p.height, ot_joint_tv=[str(t1), str(t2)])
+
+
+def full_orbit(p):
+    # Full-range old masks and near-extremal old errors. All but the last
+    # control use supported zero rows, so equal public pairs can be cached.
+    rng = random.Random(556)
+    q, k = p.q, p.k
+    target = tuple(rng.randrange(q) for _ in range(p.n))
+    cases = 0
+    for name in ('nand', 'copy', 'and'):
+        two = name == 'and'
+        count = (2 if two else 1) * p.nu
+        old = tuple(rng.randrange(q) for _ in range(count // k))
+        V = list_bits(pack(old, k), count)
+        rows = [fresh(p, target, [rng.randrange(q) for _ in target], sample_err(p, rng))
+                for _ in range(p.D)]
+        zero = (0,) * (p.n + 1)
+
+        def mats(i):
+            def col(j):
+                x = rows[j] if i == count-1 else zero
+                return add(x, gadget(p, j), q) if V[i] else x
+            return col
+
+        for a, b in itertools.product(range(2), repeat=2):
+            Q = 8 * (count + 1)
+            while True:
+                top = tuple(rng.randrange(q) for _ in old)
+                if (top[-1] % 2 and gcd(Q, *((2*x*Q+q)//(2*q) for x in top)) == 1):
+                    break
+            z = (a if name == 'copy' else a+b) * (q // 4)
+            z += (-1 if b else 1) * (p.E if name == 'copy' else 2*p.E)
+            wire = fresh(p, old, top, 0, z)
+            c = ole_refresh(p, wire, count, mats, name)
+            expected = {'nand': (1-a*b)*(q//4), 'copy': a*(q//4), 'and': a*b*p.L}[name]
+            assert abs(centered(phase(p, target, c)-expected, q)) <= p.E
+            cases += 1
+    for e, h, flag in itertools.product((-p.E, p.E), (1, p.B-1), (0, 1)):
+        for t in (-p.L//2+p.E+1, p.L//2-p.E-1):
+            z = h*p.L + t
+            assert good(z, p.B, p.L, p.E)
+            assert bucket(z, p.B, p.L)-bucket(z-flag*p.L-e, p.B, p.L) == flag
+    return cases
+
+
+def ratios():
+    def upper(x, y):
+        d = x.bit_length()-y.bit_length()
+        return d + int((x << max(0, -d)) > (y << max(0, d)))
+    ans = []
+    for j in (7, 32, 64, 128, 256):
+        n = 1 << j
+        N = n ** 5
+        for b in (1, n, n**3):
+            p = OLEParams(n, N, b)
+            K, C = p.cost(p.depth_bound)
+            # Two copies for Beaver. Here P is exactly 2^b.
+            ans.append([j, {1: '1', n: 'n', n**3: 'n^3'}[b], p.k,
+                        upper(2*K, N*b), upper(2*C, N*b)])
+    assert max(max(row[-2:]) for row in ans[-3:]) < 0
+    return ans
+
+
+def small_rings():
+    rng = random.Random(1979)
+    p = OLEParams(2, 112, 1)
+    fixtures = [fixture(p, rng) for _ in range(2)]
+    summary = Counter()
+    for P, N in ((2, 112), (3, 63), (4, 63), (6, 40)):
+        t = OLEParams(2, N, clog(P))
+        assert (t.k, t.w, t.r, t.a) == (p.k, p.w, p.r, p.a)
+        assert t.N * t.t <= t.a
+        u, v = [run_ole(t, P, data, rng, mode)
+                for data, mode in zip(fixtures, ('late', 'all fallback'))]
+        triples(P, u, v)
+        for a in (u, v):
+            summary['integer_bits'] += a[2]['integer_bits']
+            summary['fallbacks'] += a[2]['fallbacks']
+            summary['ole_coordinates'] += N
+        summary['triple_coordinates'] += N
+    return dict(summary, k=p.k, w=p.w, transfers=sum(f[-2]['transfers'] for f in fixtures))
+
+
+def verify_ole_and_beaver():
+    report = {'rounding': guard_audit(), 'sampling': sampling_audit(), 'scaling': ratios()}
+    p = OLEParams(2, 6, 127)
+    report['full_orbit'] = full_orbit(p)
+    rng = random.Random(311)
+    trials = [fixture(p, rng) for _ in range(2)]
+    report['fixtures'] = [dict(t[-2], depth=t[-1]) for t in trials]
+    assert all(t[-1] == trials[0][-1] for t in trials)
+    report['params'] = dict(k=p.k, w=p.w, E=p.E, a=p.a, g=p.g, r=p.r, cost=p.cost(trials[0][-1]))
+    report['rings'] = []
+    totals = Counter()
+    for P, N in ((2**127 - 1, 6), (2**128, 6), (10**30, 8)):
+        t = OLEParams(2, N, clog(P))
+        assert (t.n, t.k, t.w, t.r) == (p.n, p.k, p.w, p.r)
+        assert t.a < t.N * t.t <= t.a + t.g
+        report['rings'].append(dict(P=str(P), N=N, width=t.b, prefix=N*t.t, M=t.M))
+        for modes in [('late', 'boundary'), ('all fallback', 'all fallback'), ('fresh', 'fresh')]:
+            u, v = [run_ole(t, P, f, rng, mode) for f, mode in zip(trials, modes)]
+            triples(P, u, v)
+            totals['triple_coordinates'] += N
+            for result, mode in zip((u, v), modes):
+                for name in ['fallbacks', 'inner', 'integer_bits']:
+                    totals[name] += result[2][name]
+                assert result[2]['fallbacks'] == {'late': 1, 'all fallback': t.r}.get(mode, 0)
+                assert result[2]['inner'] == {'late': 1, 'all fallback': 0, 'boundary': 1, 'fresh': t.r}[mode]
+                totals['ole_coordinates'] += N
+    report['totals'] = totals
+    report['small_rings'] = small_rings()
+    return report
+
+
+# Exact floor endpoints computed separately by clearing the degree-s Taylor
+# denominators with (2*n*n)**s * s! and evaluating by integer Horner.
+CDF_FIXTURES = {
+    2: (7, 24, 55, 101, 154, 200, 231, 248, 256),
+    3: (6, 21, 57, 131, 267, 491, 822, 1259, 1775, 2320,
+        2836, 3273, 3604, 3828, 3964, 4038, 4074, 4089, 4096),
+    4: (2, 7, 22, 55, 128, 277, 564, 1084, 1968, 3382,
+        5504, 8497, 12461, 17395, 23164, 29499, 36036, 42371, 48140, 53074,
+        57038, 60031, 62153, 63567, 64451, 64971, 65258, 65407, 65480, 65513,
+        65528, 65533, 65536),
+    5: (0, 1, 3, 8, 20, 48, 110, 238, 496, 996,
+        1926, 3586, 6434, 11131, 18570, 29893, 46450, 69712, 101112, 141836,
+        192581, 253334, 323216, 400448, 482455, 566120, 648127, 725359, 795241, 855994,
+        906739, 947463, 978863, 1002125, 1018682, 1030005, 1037444, 1042141, 1044989, 1046649,
+        1047579, 1048079, 1048337, 1048465, 1048527, 1048555, 1048567, 1048572, 1048574, 1048575,
+        1048576),
+}
+
+
+# Protocol, n, b, N, k, seed length, gain, SHA-256 of the packed stream.
+STREAM_FIXTURES = (
+    ("vole", 2, 2, 24, 49, 565, 78,
+     "e9a4822bbaf3da68e2eb126fc4dda064079b65dbf344b3919eea3dec9023417b"),
+    ("vole", 2, 127, 6, 68, 755, 116,
+     "7144039af32bc5e6adb9ad6f93b7cc36ebccecda9a816a51a29e535e6e5c7c2a"),
+    ("vole", 2, 2, 480, 58, 655, 96,
+     "f7780a74b32c130f33f892915a4ce45e5c9367f7dd758e7c0d4cd9f0a136b2da"),
+    ("vole", 3, 4, 270, 62, 1481, 150,
+     "839cd4624eb44c26a8cacdfc2f4f2d90f880152ce8244a6750338b8436a783db"),
+    ("ole", 2, 2, 24, 53, 601, 82,
+     "e9a4822bbaf3da68e2eb126fc4dda064079b65dbf344b3919eea3dec9023417b"),
+    ("ole", 2, 127, 6, 70, 771, 116,
+     "cbd4c079140c6459a61324741a2dff706260937c7de731724eab41d7923ed1ed"),
+    ("ole", 2, 128, 60, 77, 841, 130,
+     "508805494080a5a88c73e96a589a616047697eec875b7ee9b9c7b5d9e085bfd7"),
+    ("ole", 3, 4, 270, 66, 1559, 156,
+     "bc33dbe7bfd13848a9a1766ffe6e4a4d31fdb68ee4e2e06bd04fc49deb55fe99"),
+)
+
+
+def reference_stream(seed, n, k, a, gain, count):
+    """Independent packed-integer stretch, carryless hash and depth-first tree."""
+    width = 8*n*n
+    matrix_size = 2*n*n*k
+    f = gain + width - n*k
+    assert a == matrix_size + n*k + 2*width + f - 1
+    mask = (1 << k) - 1
+    state_mask = (1 << a) - 1
+
+    def advance(state):
+        result = state & ((1 << matrix_size) - 1)
+        words = state >> matrix_size
+        secret = [(words >> (k*j)) & mask for j in range(n)]
+        tape = (words >> (k*n)) & ((1 << width) - 1)
+        diagonals = words >> (k*n + width)
+        for i in range(2*n):
+            word = (tape >> (4*n*i)) % (1 << (4*n))
+            noise = sum(end <= word for end in CDF_FIXTURES[n]) - n*n
+            for j in range(n):
+                noise -= secret[j] * ((state >> (k*(n*i+j))) & mask)
+            result |= (noise & mask) << (matrix_size + i*k)
+        poly = 0
+        for j in range(width):
+            if tape & (1 << j):
+                poly ^= diagonals << j
+        hashed = (poly >> (width-1)) & ((1 << f) - 1)
+        suffix = diagonals | (hashed << (width+f-1))
+        return result | (suffix << (matrix_size + 2*n*k))
+
+    def visit(state, depth):
+        if depth == 0:
+            return state
+        tail, length = 0, 0
+        while length < a:
+            out = advance(state)
+            state = out & state_mask
+            tail |= (out >> a) << length
+            length += gain
+        left = visit(state, depth-1)
+        right = visit(tail & state_mask, depth-1)
+        return left | (right << (a << (depth-1)))
+
+    if count <= a:
+        out = seed
+    elif count <= a + gain:
+        out = advance(seed)
+    else:
+        depth = 0
+        while a << depth < count:
+            depth += 1
+        out = visit(seed, depth)
+    return (out % (1 << count)).to_bytes((count+7)//8, 'little')
+
+
+def check_regressions():
+    # Compare endpoints and decode all nonempty interval boundaries. At n=5
+    # a zero-width first interval must be skipped even on the all-zero tape.
+    for n, ends in CDF_FIXTURES.items():
+        assert cdf(n) == ends
+        start = 0
+        for j, end in enumerate(ends):
+            if start < end:
+                assert error(n, start) == error(n, end-1) == j - n*n
+            start = end
+        assert start == 1 << (4*n)
+    lengths = {}
+    for kind, n, b, N, k, a, gain, digest in STREAM_FIXTURES:
+        count = N*(n+b)
+        seed = random.Random(5).getrandbits(a)
+        expected = reference_stream(seed, n, k, a, gain, count)
+        assert sha256(expected).hexdigest() == digest
+        if kind == "vole":
+            p = params(n, b, N)
+            assert (p.k, p.a, p.gain) == (k, a, gain)
+            stream = generate(bits(seed, a), p)
+        else:
+            p = OLEParams(n, N, b)
+            assert (p.k, p.a, p.g) == (k, a, gain)
+            stream = expand_bits(p, list_bits(seed, a))
+        assert len(stream) == count
+        assert all(v in (0, 1) for v in stream)
+        assert value(stream).to_bytes((count+7)//8, 'little') == expected
+        lengths.setdefault(kind, []).append(count)
+    return dict(cdf_parameters=sorted(CDF_FIXTURES), stream_lengths=lengths)
+
+
+def check_tape_law():
+    # A tape equal to the noise is independent of (X,Y), yet it lets the
+    # second decoder recover the message with the first decoder's share.
+    inputs = list(itertools.product(range(2), repeat=3))
+    visible = Counter()
+    for z, x, e in inputs:
+        y, tape = z ^ x ^ e, e
+        visible[x, y, tape] += 1
+        assert x ^ (y ^ tape) == z
+    assert visible == Counter(inputs)
+    # With an independent tape pair (allowed to be correlated internally),
+    # check the translation inequality by summing the unnormalized masses.
+    maps = list(itertools.product(range(2), repeat=2))
+    errors = []
+    for f, g in itertools.product(maps, repeat=2):
+        failures = sum((f[x] ^ g[z ^ e ^ x]) != z for z, x, e in inputs)
+        changes = sum(f[x] != f[1-x] for _, x, _ in inputs)
+        assert changes <= 2*failures
+        assert len(inputs) <= 2*failures + changes
+        errors.append(failures)
+    # Two pairs of decoder tapes with weights 1/4 and 3/4. Swap coupling,
+    # unit overlap, one unit step. No conditioning on a successful answer.
+    for first, second in itertools.product(errors, repeat=2):
+        assert 4*len(inputs) <= 4*(first + 3*second)
+    return dict(visible_cells=len(visible), independent_mixtures=len(errors)**2)
+
+
+def main():
+    if not __debug__:
+        raise RuntimeError("Run with assertions enabled.")
+    report = {
+        "regressions": check_regressions(),
+        "tape_independence": check_tape_law(),
+        "vole": verify_vole(),
+        "ole_and_beaver": verify_ole_and_beaver(),
+        "status": "PASS_FINITE_CHECKS",
+        "scope": ("Deterministic checks of finite instances. The asymptotic and "
+                  "computational security claims require the proofs in the manuscript.")
+    }
+    print(json.dumps(report, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

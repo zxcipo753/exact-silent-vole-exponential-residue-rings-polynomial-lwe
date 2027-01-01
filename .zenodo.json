@@ -1,15 +1,25 @@
 {
-  "title": "Exact Silent VOLE over Exponential Residue Rings from Polynomial-Modulus LWE",
+  "title": "Exact Zero-Error Silent VOLE, Silent OLE, and Silent Beaver Triples over Exponential Residue Rings from Polynomial-Modulus Plain LWE",
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2027-01-01",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "creators": [
-    {"name": "Peng, Qian", "orcid": "0009-0009-2486-2485"},
-    {"name": "Wu, Peiwei", "orcid": "0009-0008-3096-1669"}
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
   ],
   "contributors": [
-    {"name": "Peng, Qian", "type": "ContactPerson", "orcid": "0009-0009-2486-2485"}
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
+    }
   ],
   "access_right": "open",
   "license": "cc-by-4.0",
@@ -21,5 +31,5 @@
       "resource_type": "software"
     }
   ],
-  "description": "Under plain decisional learning with errors (LWE) at a strictly polynomial modulus, we construct an exact silent generator for vector oblivious linear evaluation over every residue ring ℤ/Pℤ with 2 ≤ P ≤ 2^poly(n), including prime and composite moduli. For every polynomial batch N ≥ n^5, the combined keys and setup communication each occupy o(N log P) bits. Setup and expansion each take N poly(n, log P) bit operations. A four-message setup on private channels gives static semi-honest security. The sender obtains a pseudorandom vector u, and the receiver may fix its scalar Δ before setup randomness is drawn. Local expansion requires no communication. The identity v = w + Δu holds on every coin tape, including when a sampler exhausts its trials. The receiver checks masks against all encrypted bit columns. Excluding the lowest rounding cell makes each label difference an integer bit product before binary weighting. A common component of the mask distributions bounds scalar leakage. We also give the sharp average error for local conversion with two adjacent errors and a translation bound for joint decoding over products of residue rings."
+  "description": "We construct silent generators for vector oblivious linear evaluation (VOLE), random oblivious linear evaluation (OLE) and additively shared Beaver triples over every integer residue ring ℤ/Pℤ of polynomial bit width. Under plain decisional LWE at a polynomial modulus, each identity holds on every honest random tape, including all sampling fallbacks. The VOLE receiver may choose its scalar before setup. OLE generates both operands. Four rounds over private channels suffice for static semi-honest security with one exposed party. Expansion is deterministic and requires no communication. For polynomial batches N ≥ n^5, combined key length and setup communication are each o(N log P) bits. Setup and expansion each use N poly(n, log P) bit operations. The proofs account for the distribution of masks tested against the entire batch and include sharp bounds for local rounding under specified input laws.\n\nFirst released on 2027-01-01 (v1.0.0 DOI: 10.5281/zenodo.25875500); v1.1.0 adds exact zero-error Silent OLE and Silent Beaver Triples over exponential residue rings and resolves audit refinements."
 }
